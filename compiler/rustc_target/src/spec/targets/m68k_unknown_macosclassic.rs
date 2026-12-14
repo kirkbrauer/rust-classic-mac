@@ -1,0 +1,50 @@
+use rustc_abi::Endian;
+
+use crate::spec::{
+    Arch, Cc, CodeModel, LinkerFlavor, PanicStrategy, RelocModel, StdCrate, StdSupport, Target,
+    TargetMetadata, TargetOptions,
+};
+
+// Classic Mac OS on the 68000 family (System 1 to Mac OS 8.1).
+//
+// LLVM's `m68k-apple-macos` triple (from the clang-retro fork) compiles ELF objects for the
+// 68000, with everything of two bytes or more aligned to 2, as on a Mac. A linker such as
+// `codelink.py` of the clang-retro Mac SDK puts them in a CODE resource. Toolbox calls are
+// A-line traps with the Pascal calling convention: make them with inline assembly.
+pub(crate) fn target() -> Target {
+    Target {
+        llvm_target: "m68k-apple-macos".into(),
+        metadata: TargetMetadata {
+            description: Some("68k classic Mac OS (System 1 to Mac OS 8.1)".into()),
+            tier: Some(3),
+            host_tools: Some(false),
+            std: Some(false),
+            standard_library_support: StdSupport::from_crate(StdCrate::Core),
+        },
+        pointer_width: 32,
+        data_layout: "E-m:e-p:32:16:32-i8:8:8-i16:16:16-i32:16:32-i64:16:32-f32:16:32-f64:16:32-\
+                      n8:16:32-a:0:16-S16"
+            .into(),
+        arch: Arch::M68k,
+        options: TargetOptions {
+            endian: Endian::Big,
+            cpu: "M68000".into(),
+            // The 68000 has no compare-and-swap instruction.
+            max_atomic_width: Some(0),
+            atomic_cas: false,
+            linker_flavor: LinkerFlavor::Unix(Cc::No),
+            linker: Some("codelink".into()),
+            executables: true,
+            dynamic_linking: false,
+            has_rpath: false,
+            has_thread_local: false,
+            eh_frame_header: false,
+            function_sections: true,
+            panic_strategy: PanicStrategy::Abort,
+            // The start code relocates every absolute address, so a program can be any size.
+            relocation_model: RelocModel::Static,
+            code_model: Some(CodeModel::Large),
+            ..
+        },
+    }
+}

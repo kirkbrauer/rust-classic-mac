@@ -83,6 +83,14 @@ where
 
         // A value that does not fit uses up the remaining GPRs.
         *gprs_in_use += registers_used;
+    } else if cx.target_spec().is_like_aix
+        && arg.layout.is_aggregate()
+        && !arg.layout.pass_indirectly_in_non_rustic_abis(cx)
+    {
+        // The AIX ABI (also that of classic Mac OS) passes a structure by value: its bytes go in
+        // the argument words, as clang's `byval` does. Thus a Toolbox `Point` is one word.
+        *gprs_in_use += arg.layout.size.bytes().div_ceil(4);
+        arg.pass_by_stack_offset(None);
     } else if arg.layout.pass_indirectly_in_non_rustic_abis(cx) || arg.layout.is_aggregate() {
         *gprs_in_use += 1;
         arg.make_indirect();

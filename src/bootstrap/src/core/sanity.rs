@@ -40,6 +40,9 @@ const STAGE0_MISSING_TARGETS: &[&str] = &[
     "aarch64-vega-linux-gnu",
     "arm64ec-pc-windows-gnullvm",
     "armv7-vega-linux-gnueabihf",
+    "m68k-unknown-aux",
+    "m68k-unknown-macosclassic",
+    "powerpc-unknown-macos9",
     "x86_64-vega-linux-gnu",
 ];
 
