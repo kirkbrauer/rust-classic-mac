@@ -143,6 +143,7 @@ impl<'tcx> Stable<'tcx> for CanonAbi {
                 ArmCall::CCmseNonSecureEntry => CallConvention::CCmseNonSecureEntry,
             },
             CanonAbi::GpuKernel => CallConvention::GpuKernel,
+            CanonAbi::Pascal => CallConvention::M68kPascal,
             CanonAbi::Interrupt(interrupt_kind) => match interrupt_kind {
                 InterruptKind::Avr => CallConvention::AvrInterrupt,
                 InterruptKind::AvrNonBlocking => CallConvention::AvrNonBlockingInterrupt,

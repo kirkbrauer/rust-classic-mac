@@ -42,6 +42,9 @@ pub enum CanonAbi {
     /// ABI relevant to GPUs: the entry point for a GPU kernel
     GpuKernel,
 
+    /// The Pascal calling convention of classic Mac OS on the 68000 family
+    Pascal,
+
     /// ABIs relevant to bare-metal interrupt targets
     // FIXME(workingjubilee): a particular reason for this nesting is we might not need these?
     // interrupt ABIs should have the same properties:
@@ -69,6 +72,7 @@ impl CanonAbi {
             | CanonAbi::Swift
             | CanonAbi::Arm(_)
             | CanonAbi::GpuKernel
+            | CanonAbi::Pascal
             | CanonAbi::Interrupt(_)
             | CanonAbi::X86(_) => false,
         }
@@ -94,6 +98,7 @@ impl fmt::Display for CanonAbi {
                 ArmCall::CCmseNonSecureEntry => ExternAbi::CmseNonSecureEntry,
             },
             CanonAbi::GpuKernel => ExternAbi::GpuKernel,
+            CanonAbi::Pascal => ExternAbi::Pascal,
             CanonAbi::Interrupt(interrupt_kind) => match interrupt_kind {
                 InterruptKind::Avr => ExternAbi::AvrInterrupt,
                 InterruptKind::AvrNonBlocking => ExternAbi::AvrNonBlockingInterrupt,

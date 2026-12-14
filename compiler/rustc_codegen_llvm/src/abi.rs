@@ -975,6 +975,7 @@ pub(crate) fn to_llvm_calling_convention(sess: &Session, abi: CanonAbi) -> llvm:
         // convention for declaring foreign functions.
         CanonAbi::Custom => llvm::CCallConv,
         CanonAbi::Swift => llvm::SwiftCallConv,
+        CanonAbi::Pascal => llvm::M68kPascal,
         CanonAbi::GpuKernel => match &sess.target.arch {
             Arch::AmdGpu => llvm::AmdgpuKernel,
             Arch::Nvptx64 => llvm::PtxKernel,

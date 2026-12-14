@@ -569,6 +569,7 @@ impl<'a> AstValidator<'a> {
                     | CanonAbi::RustPreserveNone
                     | CanonAbi::RustTail
                     | CanonAbi::Swift
+                    | CanonAbi::Pascal
                     | CanonAbi::Arm(_)
                     | CanonAbi::X86(_) => { /* nothing to check */ }
 

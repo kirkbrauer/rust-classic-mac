@@ -57,6 +57,8 @@ impl AbiMap {
             }),
             Arch::Avr => ArchKind::Avr,
             Arch::LoongArch32 | Arch::LoongArch64 => ArchKind::LoongArch,
+            Arch::M68k => ArchKind::M68k,
+            Arch::PowerPC => ArchKind::PowerPc,
             Arch::Msp430 => ArchKind::Msp430,
             Arch::Nvptx64 => ArchKind::Nvptx,
             Arch::RiscV32 | Arch::RiscV64 => ArchKind::Riscv,
@@ -154,6 +156,12 @@ impl AbiMap {
             (ExternAbi::GpuKernel, ArchKind::Amdgpu | ArchKind::Nvptx) => CanonAbi::GpuKernel,
             (ExternAbi::PtxKernel | ExternAbi::GpuKernel, _) => return AbiMapping::Invalid,
 
+            /* classic Mac OS */
+            (ExternAbi::Pascal, ArchKind::M68k) => CanonAbi::Pascal,
+            // On PowerPC, Pascal and C functions are called the same way.
+            (ExternAbi::Pascal, ArchKind::PowerPc) => CanonAbi::C,
+            (ExternAbi::Pascal, _) => return AbiMapping::Invalid,
+
             /* x86 */
             (ExternAbi::Cdecl { .. }, ArchKind::X86) => CanonAbi::C,
             (ExternAbi::Cdecl { .. }, _) => return AbiMapping::Deprecated(CanonAbi::C),
@@ -221,7 +229,9 @@ enum ArchKind {
     Arm(ArmVer),
     Avr,
     LoongArch,
+    M68k,
     Msp430,
+    PowerPc,
     Nvptx,
     Riscv,
     X86,

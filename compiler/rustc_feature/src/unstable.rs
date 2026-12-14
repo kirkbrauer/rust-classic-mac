@@ -360,6 +360,8 @@ declare_features! (
     (unstable, abi_gpu_kernel, "1.86.0", Some(135467)),
     /// Allows `extern "msp430-interrupt" fn()`.
     (unstable, abi_msp430_interrupt, "1.16.0", Some(38487)),
+    /// Allows `extern "pascal" fn()`, the calling convention of the classic Mac OS Toolbox.
+    (unstable, abi_pascal, "CURRENT_RUSTC_VERSION", None),
     /// Allows `extern "ptx-*" fn()`.
     (unstable, abi_ptx, "1.15.0", Some(38788)),
     /// Allows `extern "riscv-interrupt-m" fn()` and `extern "riscv-interrupt-s" fn()`.

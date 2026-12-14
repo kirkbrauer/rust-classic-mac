@@ -187,6 +187,8 @@ pub(crate) enum CallConv {
     AvrNonBlockingInterrupt = 84,
     AvrInterrupt = 85,
     AmdgpuKernel = 91,
+    /// `CallingConv::M68k_Pascal` of the clang-retro LLVM fork.
+    M68kPascal = 130,
 }
 
 /// Must match the layout of `LLVMLinkage`.

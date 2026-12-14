@@ -683,6 +683,8 @@ pub enum CallConvention {
     AvrNonBlockingInterrupt,
 
     RiscvInterrupt,
+
+    M68kPascal,
 }
 
 #[non_exhaustive]

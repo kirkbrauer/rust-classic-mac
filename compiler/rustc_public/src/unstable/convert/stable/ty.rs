@@ -1040,6 +1040,7 @@ impl<'tcx> Stable<'tcx> for rustc_abi::ExternAbi {
             ExternAbi::X86Interrupt => Abi::X86Interrupt,
             ExternAbi::EfiApi => Abi::EfiApi,
             ExternAbi::AvrInterrupt => Abi::AvrInterrupt,
+            ExternAbi::Pascal => Abi::Pascal,
             ExternAbi::AvrNonBlockingInterrupt => Abi::AvrNonBlockingInterrupt,
             ExternAbi::CmseNonSecureCall => Abi::CCmseNonSecureCall,
             ExternAbi::CmseNonSecureEntry => Abi::CCmseNonSecureEntry,

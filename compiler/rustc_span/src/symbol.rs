@@ -401,6 +401,7 @@ symbols! {
         abi_efiapi,
         abi_gpu_kernel,
         abi_msp430_interrupt,
+        abi_pascal,
         abi_ptx,
         abi_riscv_interrupt,
         abi_swift,

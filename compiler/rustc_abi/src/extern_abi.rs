@@ -87,6 +87,11 @@ pub enum ExternAbi {
     // FIXME: why do we have two of these?
     PtxKernel,
 
+    /// The Pascal calling convention of classic Mac OS on the 68000 family: arguments
+    /// pushed left to right, removed by the callee, the result in a slot above them.
+    /// The Toolbox calls a program's callbacks this way. On PowerPC it is the C convention.
+    Pascal,
+
     /* interrupt */
     AvrInterrupt,
     AvrNonBlockingInterrupt,
@@ -197,6 +202,7 @@ abi_impls! {
             GpuKernel =><= "gpu-kernel",
             LlvmIntrinsic =><= "llvm-intrinsic",
             Msp430Interrupt =><= "msp430-interrupt",
+            Pascal =><= "pascal",
             PtxKernel =><= "ptx-kernel",
             RiscvInterruptM =><= "riscv-interrupt-m",
             RiscvInterruptS =><= "riscv-interrupt-s",
@@ -356,6 +362,10 @@ impl ExternAbi {
                 // This ABI does not support calls at all (except via assembly).
                 false
             }
+            Self::Pascal => {
+                // The callee removes its arguments and leaves a result on the stack.
+                false
+            }
             Self::RustCall => {
                 // Argument untupling requires additional support for tail calls to be possible,
                 // see <https://github.com/rust-lang/rust/pull/158248>. There is no real uses of
@@ -397,6 +407,7 @@ impl ExternAbi {
             | ExternAbi::EfiApi
             | ExternAbi::Swift
             | ExternAbi::Aapcs { .. }
+            | ExternAbi::Pascal
             | ExternAbi::CmseNonSecureCall
             | ExternAbi::CmseNonSecureEntry
             | ExternAbi::Cdecl { .. }

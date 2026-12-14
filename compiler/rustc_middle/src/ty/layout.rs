@@ -1414,6 +1414,7 @@ pub fn fn_can_unwind(tcx: TyCtxt<'_>, fn_def_id: Option<DefId>, abi: ExternAbi) 
         | CmseNonSecureCall
         | CmseNonSecureEntry
         | Custom
+        | Pascal
         | RiscvInterruptM
         | RiscvInterruptS
         | RustInvalid

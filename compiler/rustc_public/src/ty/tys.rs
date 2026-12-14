@@ -863,6 +863,7 @@ pub enum Abi {
     EfiApi,
     AvrInterrupt,
     AvrNonBlockingInterrupt,
+    Pascal,
     CCmseNonSecureCall,
     CCmseNonSecureEntry,
     System { unwind: bool },
