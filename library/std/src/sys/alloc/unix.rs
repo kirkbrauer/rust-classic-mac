@@ -21,13 +21,26 @@ mod runtime_symbols {
     }
 }
 
+/// Whether a block of this alignment and size comes straight from `malloc`.
+#[inline]
+fn from_malloc(layout: &Layout, size: usize) -> bool {
+    if cfg!(target_os = "aux") {
+        // A/UX: every `malloc` block is aligned to MIN_ALIGN whatever its size. A
+        // block with a bigger alignment is not one `free` or `realloc` can take
+        // (see `aligned_malloc`), so the answer must not change with the size.
+        layout.align() <= MIN_ALIGN
+    } else {
+        layout.align() <= MIN_ALIGN && layout.align() <= size
+    }
+}
+
 #[inline]
 pub unsafe fn alloc(layout: Layout) -> *mut u8 {
     // jemalloc provides alignment less than MIN_ALIGN for small allocations.
     // So only rely on MIN_ALIGN if size >= align.
     // Also see <https://github.com/rust-lang/rust/issues/45955> and
     // <https://github.com/rust-lang/rust/issues/62251#issuecomment-507580914>.
-    if layout.align() <= MIN_ALIGN && layout.align() <= layout.size() {
+    if from_malloc(&layout, layout.size()) {
         unsafe { libc::malloc(layout.size()) as *mut u8 }
     } else {
         // `posix_memalign` returns a non-aligned value if supplied a very
@@ -49,7 +62,7 @@ pub unsafe fn alloc(layout: Layout) -> *mut u8 {
 #[inline]
 pub unsafe fn alloc_zeroed(layout: Layout) -> *mut u8 {
     // See the comment above in `alloc` for why this check looks the way it does.
-    if layout.align() <= MIN_ALIGN && layout.align() <= layout.size() {
+    if from_malloc(&layout, layout.size()) {
         unsafe { libc::calloc(layout.size(), 1) as *mut u8 }
     } else {
         let ptr = unsafe { alloc(layout) };
@@ -61,13 +74,20 @@ pub unsafe fn alloc_zeroed(layout: Layout) -> *mut u8 {
 }
 
 #[inline]
-pub unsafe fn dealloc(ptr: *mut u8, _layout: Layout) {
+pub unsafe fn dealloc(ptr: *mut u8, layout: Layout) {
+    #[cfg(target_os = "aux")]
+    if !from_malloc(&layout, layout.size()) {
+        // `aligned_malloc` left the address `malloc` returned just below the block.
+        unsafe { libc::free(ptr.cast::<*mut libc::c_void>().sub(1).read_unaligned()) };
+        return;
+    }
+    let _ = layout;
     unsafe { libc::free(ptr as *mut libc::c_void) }
 }
 
 #[inline]
 pub unsafe fn realloc(ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-    if layout.align() <= MIN_ALIGN && layout.align() <= new_size {
+    if from_malloc(&layout, new_size) {
         unsafe { libc::realloc(ptr as *mut libc::c_void, new_size) as *mut u8 }
     } else {
         unsafe { realloc_fallback(ptr, layout, new_size) }
@@ -81,6 +101,26 @@ cfg_select! {
         #[inline]
         unsafe fn aligned_malloc(layout: &Layout) -> *mut u8 {
             unsafe { libc::memalign(layout.align(), layout.size()) as *mut u8 }
+        }
+    }
+    // A/UX's C library has no aligned allocation at all. A bigger `malloc` block
+    // holds the aligned one, with its own address stored just below for `dealloc`.
+    target_os = "aux" => {
+        unsafe fn aligned_malloc(layout: &Layout) -> *mut u8 {
+            let slot = size_of::<*mut libc::c_void>();
+            let Some(total) = layout.size().checked_add(layout.align() + slot) else {
+                return ptr::null_mut();
+            };
+            unsafe {
+                let whole = libc::malloc(total);
+                if whole.is_null() {
+                    return ptr::null_mut();
+                }
+                let first = whole.cast::<u8>().add(slot);
+                let block = first.add(first.align_offset(layout.align()));
+                block.cast::<*mut libc::c_void>().sub(1).write_unaligned(whole);
+                block
+            }
         }
     }
     _ => {

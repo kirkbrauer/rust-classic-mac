@@ -269,6 +269,7 @@ cfg_select! {
         target_os = "espidf",
         target_os = "horizon",
         target_os = "vita",
+        target_os = "aux",
         target_os = "nto",
         target_os = "qnx",
         target_os = "vxworks",
@@ -414,6 +415,7 @@ struct dirent64_min {
         target_os = "nto",
         target_os = "qnx",
         target_os = "vita",
+        target_os = "aux",
     )))]
     d_type: u8,
 }
@@ -572,6 +574,7 @@ impl FileAttr {
         target_os = "espidf",
         target_os = "horizon",
         target_os = "vita",
+        target_os = "aux",
         target_os = "hurd",
         target_os = "rtems",
         target_os = "nuttx",
@@ -591,6 +594,7 @@ impl FileAttr {
         all(target_os = "vxworks", vxworks_lt_25_09),
         target_os = "espidf",
         target_os = "vita",
+        target_os = "aux",
     ))]
     pub fn modified(&self) -> io::Result<SystemTime> {
         SystemTime::new(self.stat.st_mtime as i64, 0)
@@ -612,6 +616,7 @@ impl FileAttr {
         target_os = "espidf",
         target_os = "horizon",
         target_os = "vita",
+        target_os = "aux",
         target_os = "hurd",
         target_os = "rtems",
         target_os = "nuttx",
@@ -631,6 +636,7 @@ impl FileAttr {
         all(target_os = "vxworks", vxworks_lt_25_09),
         target_os = "espidf",
         target_os = "vita",
+        target_os = "aux",
     ))]
     pub fn accessed(&self) -> io::Result<SystemTime> {
         SystemTime::new(self.stat.st_atime as i64, 0)
@@ -800,6 +806,7 @@ impl ReadDir {
                 target_os = "espidf",
                 target_os = "horizon",
                 target_os = "vita",
+                target_os = "aux",
                 target_os = "nto",
                 target_os = "qnx",
                 target_os = "vxworks",
@@ -974,6 +981,7 @@ impl Iterator for ReadDir {
                         target_os = "nto",
                         target_os = "qnx",
                         target_os = "vita",
+                        target_os = "aux",
                     )))]
                     d_type: (*entry_ptr).d_type as u8,
                 };
@@ -1016,6 +1024,7 @@ impl Drop for DirStream {
             target_os = "nto",
             target_os = "qnx",
             target_os = "vita",
+            target_os = "aux",
             target_os = "espidf",
             target_os = "horizon",
             target_os = "vxworks",
@@ -1056,6 +1065,7 @@ impl DirEntry {
                 target_os = "nto",
                 target_os = "qnx",
                 target_os = "vita",
+                target_os = "aux",
                 target_os = "espidf",
                 target_os = "horizon",
                 target_os = "vxworks",
@@ -1088,6 +1098,7 @@ impl DirEntry {
             target_os = "nto",
             target_os = "qnx",
             target_os = "vita",
+            target_os = "aux",
         )))]
         match self.entry.d_type {
             libc::DT_CHR => return Ok(FileType { mode: libc::S_IFCHR }),
@@ -1226,7 +1237,8 @@ impl OpenOptions {
 
         // ESP-IDF and Horizon do not support O_NOFOLLOW, so we skip setting it.
         // Their filesystems do not have symbolic links, so no special handling is required.
-        #[cfg(not(any(target_os = "espidf", target_os = "horizon")))]
+        // Nor does A/UX, which does have symbolic links: there the flag does nothing.
+        #[cfg(not(any(target_os = "espidf", target_os = "horizon", target_os = "aux")))]
         if self.nofollow {
             flags |= libc::O_NOFOLLOW;
         }
@@ -1274,13 +1286,20 @@ impl File {
     }
 
     pub fn open_c(path: &CStr, opts: &OpenOptions) -> io::Result<File> {
+        #[cfg(not(target_os = "aux"))]
         let flags = libc::O_CLOEXEC | opts.get_open_flags()?;
+        // A/UX's `open` has no close-on-exec flag: it is set afterwards.
+        #[cfg(target_os = "aux")]
+        let flags = opts.get_open_flags()?;
         // The third argument of `open64` is documented to have type `mode_t`. On
         // some platforms (like macOS, where `open64` is actually `open`), `mode_t` is `u16`.
         // However, since this is a variadic function, C integer promotion rules mean that on
         // the ABI level, this still gets passed as `c_int` (aka `u32` on Unix platforms).
         let fd = cvt_r(|| unsafe { open64(path.as_ptr(), flags, opts.mode as c_int) })?;
-        Ok(File(unsafe { FileDesc::from_raw_fd(fd) }))
+        let file = File(unsafe { FileDesc::from_raw_fd(fd) });
+        #[cfg(target_os = "aux")]
+        file.0.set_cloexec()?;
+        Ok(file)
     }
 
     pub fn file_attr(&self) -> io::Result<FileAttr> {
@@ -1615,7 +1634,8 @@ impl File {
                 target_os = "espidf",
                 target_os = "horizon",
                 target_os = "nuttx",
-                target_os = "l4re"
+                target_os = "l4re",
+                target_os = "aux",
             ) => {
                 // Redox doesn't appear to support `UTIME_OMIT`.
                 // ESP-IDF and HorizonOS do not support `futimens` at all and the behavior for those OS is therefore
@@ -1703,6 +1723,7 @@ impl File {
     target_os = "espidf",
     target_os = "horizon",
     target_os = "nuttx",
+    target_os = "aux",
 )))]
 fn file_time_to_timespec(time: Option<SystemTime>) -> io::Result<libc::timespec> {
     match time {
@@ -2127,6 +2148,7 @@ pub fn link(original: &CStr, link: &CStr) -> io::Result<()> {
             // Other misc platforms
             target_os = "horizon",
             target_os = "vita",
+            target_os = "aux",
             target_os = "l4re",
             target_env = "nto70",
         ) => {
@@ -2214,6 +2236,7 @@ fn set_times_impl(p: &CStr, times: FileTimes, follow_symlinks: bool) -> io::Resu
             target_os = "horizon",
             target_os = "nuttx",
             target_os = "vita",
+            target_os = "aux",
             target_os = "rtems"
         ) => {
             let _ = (p, times, follow_symlinks);
@@ -2524,6 +2547,7 @@ pub use remove_dir_impl::remove_dir_all;
     target_os = "espidf",
     target_os = "horizon",
     target_os = "vita",
+    target_os = "aux",
     target_os = "nto",
     target_os = "qnx",
     target_os = "vxworks",
@@ -2540,6 +2564,7 @@ mod remove_dir_impl {
     target_os = "espidf",
     target_os = "horizon",
     target_os = "vita",
+    target_os = "aux",
     target_os = "nto",
     target_os = "qnx",
     target_os = "vxworks",

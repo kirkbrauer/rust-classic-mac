@@ -6,6 +6,7 @@
     target_os = "openbsd",
     target_os = "dragonfly",
     target_os = "fuchsia",
+    target_os = "aux",
 )))]
 #![forbid(unsafe_op_in_unsafe_fn)]
 

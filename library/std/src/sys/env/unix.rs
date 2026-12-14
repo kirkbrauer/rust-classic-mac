@@ -129,6 +129,51 @@ pub fn getenv(k: &OsStr) -> Option<OsString> {
     .flatten()
 }
 
+// A/UX has `putenv` and nothing else: `putenv` keeps the string it is given, so
+// each one is allocated and never freed, and a variable is removed by closing
+// the gap in the `environ` array.
+#[cfg(target_os = "aux")]
+pub unsafe fn setenv(k: &OsStr, v: &OsStr) -> io::Result<()> {
+    let (k, v) = (k.as_bytes(), v.as_bytes());
+    if k.is_empty() || k.contains(&b'=') || k.contains(&0) || v.contains(&0) {
+        return Err(io::const_error!(io::ErrorKind::InvalidInput, "invalid variable name or value"));
+    }
+    let mut entry = Vec::with_capacity(k.len() + v.len() + 2);
+    entry.extend_from_slice(k);
+    entry.push(b'=');
+    entry.extend_from_slice(v);
+    entry.push(0);
+    let _guard = ENV_LOCK.write();
+    cvt(unsafe { libc::putenv(Vec::leak(entry).as_mut_ptr().cast()) }).map(drop)
+}
+
+#[cfg(target_os = "aux")]
+pub unsafe fn unsetenv(n: &OsStr) -> io::Result<()> {
+    let n = n.as_bytes();
+    if n.is_empty() || n.contains(&b'=') || n.contains(&0) {
+        return Err(io::const_error!(io::ErrorKind::InvalidInput, "invalid variable name"));
+    }
+    let _guard = ENV_LOCK.write();
+    unsafe {
+        let mut from = *environ() as *mut *const c_char;
+        if from.is_null() {
+            return Ok(());
+        }
+        let mut to = from;
+        while !(*from).is_null() {
+            let entry = CStr::from_ptr(*from).to_bytes();
+            if !(entry.len() > n.len() && entry.starts_with(n) && entry[n.len()] == b'=') {
+                *to = *from;
+                to = to.add(1);
+            }
+            from = from.add(1);
+        }
+        *to = crate::ptr::null();
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "aux"))]
 pub unsafe fn setenv(k: &OsStr, v: &OsStr) -> io::Result<()> {
     run_with_cstr(k.as_bytes(), &|k| {
         run_with_cstr(v.as_bytes(), &|v| {
@@ -138,6 +183,7 @@ pub unsafe fn setenv(k: &OsStr, v: &OsStr) -> io::Result<()> {
     })
 }
 
+#[cfg(not(target_os = "aux"))]
 pub unsafe fn unsetenv(n: &OsStr) -> io::Result<()> {
     run_with_cstr(n.as_bytes(), &|nbuf| {
         let _guard = ENV_LOCK.write();

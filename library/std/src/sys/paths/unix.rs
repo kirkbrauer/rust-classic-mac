@@ -382,6 +382,12 @@ pub fn current_exe() -> io::Result<PathBuf> {
     path.canonicalize()
 }
 
+// A/UX has no way to ask for the path of the running program.
+#[cfg(target_os = "aux")]
+pub fn current_exe() -> io::Result<PathBuf> {
+    Err(io::Error::UNSUPPORTED_PLATFORM)
+}
+
 #[cfg(any(target_os = "espidf", target_os = "horizon", target_os = "vita"))]
 pub fn current_exe() -> io::Result<PathBuf> {
     crate::sys::pal::unsupported()
@@ -446,6 +452,15 @@ pub fn home_dir() -> Option<PathBuf> {
     unsafe fn fallback() -> Option<OsString> {
         None
     }
+    // A/UX has no `getpwuid_r`; without threads the plain call is as good.
+    #[cfg(target_os = "aux")]
+    unsafe fn fallback() -> Option<OsString> {
+        let entry = libc::getpwuid(libc::getuid());
+        if entry.is_null() || (*entry).pw_dir.is_null() {
+            return None;
+        }
+        Some(OsStringExt::from_vec(CStr::from_ptr((*entry).pw_dir).to_bytes().to_vec()))
+    }
     #[cfg(not(any(
         target_os = "android",
         target_os = "emscripten",
@@ -455,6 +470,7 @@ pub fn home_dir() -> Option<PathBuf> {
         target_os = "horizon",
         target_os = "vita",
         target_os = "nuttx",
+        target_os = "aux",
         all(target_vendor = "apple", not(target_os = "macos")),
     )))]
     unsafe fn fallback() -> Option<OsString> {

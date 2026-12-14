@@ -40,6 +40,7 @@ cfg_select! {
         target_os = "zkvm",
         target_os = "trusty",
         target_os = "vexos",
+        target_os = "aux",
     ) => {
         mod no_threads;
         pub use no_threads::{EagerStorage, LazyStorage, thread_local_inner};
@@ -119,6 +120,7 @@ pub(crate) mod guard {
             target_os = "zkvm",
             target_os = "trusty",
             target_os = "vexos",
+            target_os = "aux",
         ) => {
             pub(crate) fn enable() {
                 // FIXME: Right now there is no concept of "thread exit" on
@@ -165,7 +167,12 @@ pub(crate) mod guard {
 pub(crate) mod key {
     cfg_select! {
         any(
-            all(not(target_vendor = "apple"), not(target_family = "wasm"), target_family = "unix"),
+            all(
+                not(target_vendor = "apple"),
+                not(target_family = "wasm"),
+                not(target_os = "aux"),
+                target_family = "unix",
+            ),
             all(not(target_thread_local), target_vendor = "apple"),
             target_os = "teeos",
             target_os = "wasi",

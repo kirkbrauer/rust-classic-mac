@@ -143,8 +143,17 @@ impl BorrowedFd<'_> {
                 // We want to atomically duplicate this file descriptor and set the
                 // CLOEXEC flag, and currently that's done via F_DUPFD_CLOEXEC. This
                 // is a POSIX flag that was added to Linux in 2.6.24.
-                #[cfg(not(any(target_os = "espidf", target_os = "vita")))]
+                #[cfg(not(any(target_os = "espidf", target_os = "vita", target_os = "aux")))]
                 let cmd = libc::F_DUPFD_CLOEXEC;
+
+                // A/UX has only F_DUPFD: the flag is set in a second step.
+                #[cfg(target_os = "aux")]
+                {
+                    let fd = cvt(unsafe { libc::fcntl(self.as_raw_fd(), libc::F_DUPFD, 3) })?;
+                    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+                    cvt(unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) })?;
+                    return Ok(fd);
+                }
 
                 // For ESP-IDF, F_DUPFD is used instead, because the CLOEXEC semantics
                 // will never be supported, as this is a bare metal framework with
@@ -154,8 +163,11 @@ impl BorrowedFd<'_> {
                 let cmd = libc::F_DUPFD;
 
                 // Avoid using file descriptors below 3 as they are used for stdio
-                let fd = cvt(unsafe { libc::fcntl(self.as_raw_fd(), cmd, 3) })?;
-                Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+                #[cfg(not(target_os = "aux"))]
+                {
+                    let fd = cvt(unsafe { libc::fcntl(self.as_raw_fd(), cmd, 3) })?;
+                    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+                }
             }
             doc => loop {},
         }

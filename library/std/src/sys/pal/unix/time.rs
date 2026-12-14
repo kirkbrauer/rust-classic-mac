@@ -71,6 +71,16 @@ impl Timespec {
         }
     }
 
+    // A/UX has one clock, the time of day, to a microsecond at best. It serves
+    // as the monotonic clock too, so an `Instant` moves if the date is set.
+    #[cfg(target_os = "aux")]
+    pub fn now(_clock: libc::clockid_t) -> Timespec {
+        let mut t = libc::timeval { tv_sec: 0, tv_usec: 0 };
+        unsafe { libc::gettimeofday(&mut t, crate::ptr::null_mut()) };
+        Timespec::new(t.tv_sec as i64, t.tv_usec as i64 * 1000).unwrap()
+    }
+
+    #[cfg(not(target_os = "aux"))]
     #[allow(dead_code)]
     pub fn now(clock: libc::clockid_t) -> Timespec {
         use crate::mem::MaybeUninit;

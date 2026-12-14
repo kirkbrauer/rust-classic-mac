@@ -648,11 +648,45 @@ pub fn read_output(
     out.set_nonblocking(true)?;
     err.set_nonblocking(true)?;
 
+    // A/UX has `select` and no `poll`.
+    #[cfg(target_os = "aux")]
+    loop {
+        let (out_fd, err_fd) = (out.as_raw_fd(), err.as_raw_fd());
+        let mut set: libc::fd_set = unsafe { mem::zeroed() };
+        unsafe {
+            libc::FD_SET(out_fd, &mut set);
+            libc::FD_SET(err_fd, &mut set);
+        }
+        cvt_r(|| unsafe {
+            libc::select(
+                out_fd.max(err_fd) + 1,
+                &mut set,
+                crate::ptr::null_mut(),
+                crate::ptr::null_mut(),
+                crate::ptr::null_mut(),
+            )
+        })?;
+
+        if unsafe { libc::FD_ISSET(out_fd, &set) } && read(&out, stdout)? {
+            err.set_nonblocking(false)?;
+            return err.read_to_end(stderr).map(drop);
+        }
+        if unsafe { libc::FD_ISSET(err_fd, &set) } && read(&err, stderr)? {
+            out.set_nonblocking(false)?;
+            return out.read_to_end(stdout).map(drop);
+        }
+    }
+
+    #[cfg(not(target_os = "aux"))]
     let mut fds: [libc::pollfd; 2] = unsafe { mem::zeroed() };
-    fds[0].fd = out.as_raw_fd();
-    fds[0].events = libc::POLLIN;
-    fds[1].fd = err.as_raw_fd();
-    fds[1].events = libc::POLLIN;
+    #[cfg(not(target_os = "aux"))]
+    {
+        fds[0].fd = out.as_raw_fd();
+        fds[0].events = libc::POLLIN;
+        fds[1].fd = err.as_raw_fd();
+        fds[1].events = libc::POLLIN;
+    }
+    #[cfg(not(target_os = "aux"))]
     loop {
         // wait for either pipe to become readable using `poll`
         cvt_r(|| unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) })?;

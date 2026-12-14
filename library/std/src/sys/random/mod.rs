@@ -36,6 +36,10 @@ cfg_select! {
         mod espidf;
         pub use espidf::fill_bytes;
     }
+    target_os = "aux" => {
+        mod aux;
+        pub use aux::fill_bytes;
+    }
     target_os = "fuchsia" => {
         mod fuchsia;
         pub use fuchsia::fill_bytes;

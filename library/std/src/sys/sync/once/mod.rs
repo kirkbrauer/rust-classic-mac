@@ -8,6 +8,11 @@
 // should help the fast path on call sites.
 
 cfg_select! {
+    // A/UX is a UNIX without threads.
+    target_os = "aux" => {
+        mod no_threads;
+        pub use no_threads::{Once, OnceState};
+    }
     any(
         all(target_os = "windows", not(target_vendor = "win7")),
         target_os = "linux",

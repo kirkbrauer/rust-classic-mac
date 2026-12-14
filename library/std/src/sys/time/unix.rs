@@ -20,7 +20,11 @@ impl SystemTime {
     }
 
     pub fn now() -> SystemTime {
-        SystemTime { t: Timespec::now(libc::CLOCK_REALTIME) }
+        #[cfg(target_os = "aux")]
+        const CLOCK_REALTIME: libc::clockid_t = 0; // A/UX has no clock ids: see `Timespec::now`
+        #[cfg(not(target_os = "aux"))]
+        use libc::CLOCK_REALTIME;
+        SystemTime { t: Timespec::now(CLOCK_REALTIME) }
     }
 
     pub fn sub_time(&self, other: &SystemTime) -> Result<Duration, Duration> {
@@ -58,7 +62,9 @@ impl fmt::Debug for SystemTime {
 // the kernel.
 #[cfg(target_vendor = "apple")]
 pub(crate) const CLOCK_ID: libc::clockid_t = libc::CLOCK_UPTIME_RAW;
-#[cfg(not(target_vendor = "apple"))]
+#[cfg(target_os = "aux")]
+pub(crate) const CLOCK_ID: libc::clockid_t = 1; // A/UX has no clock ids: see `Timespec::now`
+#[cfg(not(any(target_vendor = "apple", target_os = "aux")))]
 pub(crate) const CLOCK_ID: libc::clockid_t = libc::CLOCK_MONOTONIC;
 
 pub fn now() -> Instant {

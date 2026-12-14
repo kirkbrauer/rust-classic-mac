@@ -1,6 +1,6 @@
 use libc::{MSG_PEEK, c_int, c_void, size_t, sockaddr, socklen_t};
 
-#[cfg(not(any(target_os = "espidf", target_os = "nuttx")))]
+#[cfg(not(any(target_os = "espidf", target_os = "nuttx", target_os = "aux")))]
 use crate::ffi::CStr;
 use crate::io::{self, BorrowedBuf, BorrowedCursor, IoSlice, IoSliceMut};
 use crate::net::{Shutdown, SocketAddr};
@@ -41,19 +41,19 @@ pub fn cvt_gai(err: c_int) -> io::Result<()> {
     // We may need to trigger a glibc workaround. See on_resolver_failure() for details.
     on_resolver_failure();
 
-    #[cfg(not(any(target_os = "espidf", target_os = "nuttx")))]
+    #[cfg(not(any(target_os = "espidf", target_os = "nuttx", target_os = "aux")))]
     if err == libc::EAI_SYSTEM {
         return Err(io::Error::last_os_error());
     }
 
-    #[cfg(not(any(target_os = "espidf", target_os = "nuttx")))]
+    #[cfg(not(any(target_os = "espidf", target_os = "nuttx", target_os = "aux")))]
     let detail = unsafe {
         // We can't always expect a UTF-8 environment. When we don't get that luxury,
         // it's better to give a low-quality error message than none at all.
         CStr::from_ptr(libc::gai_strerror(err)).to_string_lossy()
     };
 
-    #[cfg(any(target_os = "espidf", target_os = "nuttx"))]
+    #[cfg(any(target_os = "espidf", target_os = "nuttx", target_os = "aux"))]
     let detail = "";
 
     Err(io::Error::new(
@@ -171,6 +171,56 @@ impl Socket {
         }
     }
 
+    // A/UX has `select` and no `poll`.
+    #[cfg(target_os = "aux")]
+    pub fn poll_connected(&self, timeout: Duration) -> io::Result<()> {
+        if timeout.as_secs() == 0 && timeout.subsec_nanos() == 0 {
+            return Err(io::Error::ZERO_TIMEOUT);
+        }
+
+        let start = Instant::now();
+        let fd = self.as_raw_fd();
+        loop {
+            let elapsed = start.elapsed();
+            if elapsed >= timeout {
+                return Err(io::const_error!(io::ErrorKind::TimedOut, "connection timed out"));
+            }
+            let left = timeout - elapsed;
+            let mut wait = libc::timeval {
+                tv_sec: cmp::min(left.as_secs(), 1_000_000) as libc::time_t,
+                tv_usec: cmp::max(left.subsec_micros(), 1) as libc::suseconds_t,
+            };
+            let mut writable: libc::fd_set = unsafe { mem::zeroed() };
+            unsafe { libc::FD_SET(fd, &mut writable) };
+            let ready = unsafe {
+                libc::select(
+                    fd + 1,
+                    crate::ptr::null_mut(),
+                    &mut writable,
+                    crate::ptr::null_mut(),
+                    &mut wait,
+                )
+            };
+            match ready {
+                -1 => {
+                    let err = io::Error::last_os_error();
+                    if !err.is_interrupted() {
+                        return Err(err);
+                    }
+                }
+                0 => {}
+                // Writable means the attempt is over; SO_ERROR says how it ended.
+                _ => {
+                    return match self.take_error()? {
+                        Some(e) => Err(e),
+                        None => Ok(()),
+                    };
+                }
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "aux"))]
     pub fn poll_connected(&self, timeout: Duration) -> io::Result<()> {
         let mut pollfd: libc::pollfd = unsafe { mem::zeroed() };
         pollfd.fd = self.as_raw_fd();

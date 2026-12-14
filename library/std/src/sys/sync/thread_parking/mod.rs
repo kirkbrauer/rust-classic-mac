@@ -1,4 +1,9 @@
 cfg_select! {
+    // A/UX is a UNIX without threads.
+    target_os = "aux" => {
+        mod unsupported;
+        pub use unsupported::Parker;
+    }
     any(
         all(target_os = "windows", not(target_vendor = "win7")),
         target_os = "linux",

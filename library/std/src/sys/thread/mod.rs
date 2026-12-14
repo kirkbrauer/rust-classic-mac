@@ -48,6 +48,17 @@ cfg_select! {
         mod unsupported;
         pub use unsupported::{DEFAULT_MIN_STACK_SIZE, Thread, current_os_id, set_name, yield_now};
     }
+    target_os = "aux" => {
+        // A/UX is a UNIX without threads: the one thread can sleep and nothing more.
+        mod aux;
+        pub use aux::sleep;
+        #[expect(dead_code)]
+        mod unsupported;
+        pub use unsupported::{
+            DEFAULT_MIN_STACK_SIZE, Thread, available_parallelism, current_os_id, set_name,
+            yield_now,
+        };
+    }
     any(target_family = "unix", target_os = "wasi") => {
         mod unix;
         #[cfg(not(any(

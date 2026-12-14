@@ -81,6 +81,11 @@ rustflags = [
 ]
 
 [patch.crates-io]
+# A/UX: the `libc` crate with an A/UX module added (src/unix/aux): the branch `aux` of
+# https://github.com/kirkbrauer/libc-classic-mac-aux, checked out as a sibling folder of this
+# repository. The path is absolute because cargo reaches this file through a
+# symbolic link (the sysroot's lib/rustlib/src/rust); change it to where your checkout is.
+libc = { path = "/Users/kirk/repos/classic-mac/projects/libc-classic-mac-aux" }
 # See comments in `library/rustc-std-workspace-core/README.md` for what's going on here
 rustc-std-workspace-core = { path = 'rustc-std-workspace-core' }
 rustc-std-workspace-alloc = { path = 'rustc-std-workspace-alloc' }

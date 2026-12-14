@@ -5,12 +5,16 @@ use crate::sys::io::errno;
 
 pub fn hostname() -> io::Result<OsString> {
     // Query the system for the maximum host name length.
+    #[cfg(not(target_os = "aux"))]
     let host_name_max = match unsafe { libc::sysconf(libc::_SC_HOST_NAME_MAX) } {
         // If this fails (possibly because there is no maximum length), then
         // assume a maximum length of _POSIX_HOST_NAME_MAX (255).
         -1 => 255,
         max => max as usize,
     };
+    // A/UX cannot be asked; its names are far shorter than this.
+    #[cfg(target_os = "aux")]
+    let host_name_max = 255;
 
     // Reserve space for the nul terminator too.
     let mut buf = Vec::<u8>::try_with_capacity(host_name_max + 1)?;
@@ -34,7 +38,18 @@ pub fn hostname() -> io::Result<OsString> {
                 //
                 // SAFETY: `buf.capacity()` bytes of `buf` are accessible, and are
                 // initialized up to and including a possible nul terminator.
+                #[cfg(not(target_os = "aux"))]
                 let len = unsafe { libc::strnlen(buf.as_ptr().cast(), buf.capacity()) };
+                // A/UX has no `strnlen`.
+                #[cfg(target_os = "aux")]
+                let len = unsafe {
+                    let end = libc::memchr(buf.as_ptr().cast(), 0, buf.capacity());
+                    if end.is_null() {
+                        buf.capacity()
+                    } else {
+                        end.cast::<u8>().offset_from_unsigned(buf.as_ptr())
+                    }
+                };
                 if len < buf.capacity() {
                     // If the string is nul-terminated, we assume that is has not
                     // been truncated, as the capacity *should be* enough to hold

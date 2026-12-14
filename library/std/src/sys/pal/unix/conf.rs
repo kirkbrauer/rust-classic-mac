@@ -1,7 +1,13 @@
 #[cfg(test)]
 mod tests;
 
-#[cfg(not(target_os = "espidf"))]
+// A/UX's `sysconf` (in libposix.a) has no page size; its pages are 4K.
+#[cfg(target_os = "aux")]
+pub fn page_size() -> usize {
+    4096
+}
+
+#[cfg(not(any(target_os = "espidf", target_os = "aux")))]
 pub fn page_size() -> usize {
     unsafe { libc::sysconf(libc::_SC_PAGESIZE) as usize }
 }

@@ -3,8 +3,19 @@ use crate::ffi::c_int;
 use crate::ffi::{CStr, c_char};
 use crate::{fmt, io};
 
+// A/UX has no threads and no function for this: `errno` is a plain variable.
+#[cfg(target_os = "aux")]
+pub fn errno_location() -> *mut c_int {
+    &raw mut libc::errno
+}
+
 unsafe extern "C" {
-    #[cfg(not(any(target_os = "vxworks", target_os = "rtems", target_os = "wasi")))]
+    #[cfg(not(any(
+        target_os = "vxworks",
+        target_os = "rtems",
+        target_os = "wasi",
+        target_os = "aux"
+    )))]
     #[cfg_attr(
         any(
             target_os = "linux",
@@ -190,7 +201,21 @@ pub fn decode_error_kind(errno: i32) -> io::ErrorKind {
 }
 
 /// Gets a detailed string description for the given error number.
-#[cfg(any(target_family = "unix", target_os = "wasi"))]
+// A/UX has neither `strerror_r` nor `strerror`, only the table behind them.
+#[cfg(target_os = "aux")]
+pub fn format_error(errno: i32, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    unsafe {
+        if errno >= 0 && errno < libc::sys_nerr {
+            let p = *(&raw const libc::sys_errlist).cast::<*const c_char>().add(errno as usize);
+            write!(f, "{}", CStr::from_ptr(p).display())
+        } else {
+            write!(f, "Unknown error {errno}")
+        }
+    }
+}
+
+/// Gets a detailed string description for the given error number.
+#[cfg(all(any(target_family = "unix", target_os = "wasi"), not(target_os = "aux")))]
 pub fn format_error(errno: i32, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     const TMPBUF_SZ: usize = if cfg!(target_os = "wasi") { 1024 } else { 128 };
 

@@ -42,6 +42,8 @@ mod platform {
     pub use crate::os::aix::*;
     #[cfg(target_os = "android")]
     pub use crate::os::android::*;
+    #[cfg(target_os = "aux")]
+    pub use crate::os::aux::*;
     #[cfg(target_os = "cygwin")]
     pub use crate::os::cygwin::*;
     #[cfg(target_vendor = "apple")]
@@ -94,6 +96,8 @@ pub mod io;
 pub mod net;
 pub mod process;
 pub mod raw;
+// A/UX has no threads, so no `pthread_t` to give out.
+#[cfg(not(target_os = "aux"))]
 pub mod thread;
 
 /// A prelude for conveniently writing platform-specific code.
@@ -124,5 +128,6 @@ pub mod prelude {
     pub use super::process::{CommandExt, ExitStatusExt};
     #[doc(no_inline)]
     #[stable(feature = "rust1", since = "1.0.0")]
+    #[cfg(not(target_os = "aux"))]
     pub use super::thread::JoinHandleExt;
 }

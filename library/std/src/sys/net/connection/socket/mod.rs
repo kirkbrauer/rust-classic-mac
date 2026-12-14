@@ -351,12 +351,54 @@ fn to_ipv6mr_interface(value: u32) -> crate::ffi::c_uint {
 // lookup_host
 ////////////////////////////////////////////////////////////////////////////////
 
+// A/UX has `gethostbyname` (IPv4 only, answers in static storage) and no `getaddrinfo`.
+#[cfg(target_os = "aux")]
+pub struct LookupHost {
+    addrs: crate::vec::IntoIter<SocketAddr>,
+}
+
+#[cfg(target_os = "aux")]
+impl Iterator for LookupHost {
+    type Item = SocketAddr;
+    fn next(&mut self) -> Option<SocketAddr> {
+        self.addrs.next()
+    }
+}
+
+#[cfg(target_os = "aux")]
+pub fn lookup_host(host: &str, port: u16) -> io::Result<LookupHost> {
+    init();
+    run_with_cstr(host.as_bytes(), &|c_host| {
+        let mut addrs = Vec::new();
+        unsafe {
+            let entry = c::gethostbyname(c_host.as_ptr());
+            if entry.is_null() {
+                return Err(io::const_error!(
+                    io::ErrorKind::Uncategorized,
+                    "failed to lookup address information",
+                ));
+            }
+            if (*entry).h_addrtype == c::AF_INET && (*entry).h_length == 4 {
+                let mut next = (*entry).h_addr_list;
+                while !next.is_null() && !(*next).is_null() {
+                    let ip = (*next).cast::<[u8; 4]>().read_unaligned();
+                    addrs.push(SocketAddr::V4(SocketAddrV4::new(ip.into(), port)));
+                    next = next.add(1);
+                }
+            }
+        }
+        Ok(LookupHost { addrs: addrs.into_iter() })
+    })
+}
+
+#[cfg(not(target_os = "aux"))]
 pub struct LookupHost {
     original: *mut c::addrinfo,
     cur: *mut c::addrinfo,
     port: u16,
 }
 
+#[cfg(not(target_os = "aux"))]
 impl Iterator for LookupHost {
     type Item = SocketAddr;
     fn next(&mut self) -> Option<SocketAddr> {
@@ -376,15 +418,19 @@ impl Iterator for LookupHost {
     }
 }
 
+#[cfg(not(target_os = "aux"))]
 unsafe impl Sync for LookupHost {}
+#[cfg(not(target_os = "aux"))]
 unsafe impl Send for LookupHost {}
 
+#[cfg(not(target_os = "aux"))]
 impl Drop for LookupHost {
     fn drop(&mut self) {
         unsafe { c::freeaddrinfo(self.original) }
     }
 }
 
+#[cfg(not(target_os = "aux"))]
 pub fn lookup_host(host: &str, port: u16) -> io::Result<LookupHost> {
     init();
     run_with_cstr(host.as_bytes(), &|c_host| {
