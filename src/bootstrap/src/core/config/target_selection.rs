@@ -86,8 +86,15 @@ impl TargetSelection {
         self.contains("windows")
     }
 
+    /// A Darwin target. Classic Mac OS and A/UX have the vendor `apple` in their names too
+    /// (as LLVM names them), but share nothing else with Darwin.
     pub fn is_apple(&self) -> bool {
-        self.contains("apple")
+        self.contains("apple") && !self.is_classic_apple()
+    }
+
+    /// Classic Mac OS or A/UX.
+    pub fn is_classic_apple(&self) -> bool {
+        ["m68k-apple-macos", "m68k-apple-aux", "powerpc-apple-macos9"].contains(&&*self.triple)
     }
 
     pub fn is_windows_gnu(&self) -> bool {
@@ -148,7 +155,7 @@ impl SplitDebuginfo {
     /// Returns the default `-Csplit-debuginfo` value for the current target. See the comment for
     /// `rust.split-debuginfo` in `bootstrap.example.toml`.
     pub fn default_for_platform(target: TargetSelection) -> Self {
-        if target.contains("apple") {
+        if target.is_apple() {
             SplitDebuginfo::Unpacked
         } else if target.is_msvc() {
             SplitDebuginfo::Packed

@@ -1998,6 +1998,16 @@ impl<'a> Linker for PefLinker<'a> {
         }
     }
 
+    // There are no shared libraries to link with: a library that is asked for without a kind
+    // (`#[link(name = "unwind")]`) is a static one.
+    fn link_dylib_by_name(&mut self, name: &str, verbatim: bool, _as_needed: bool) {
+        self.link_staticlib_by_name(name, verbatim, false);
+    }
+
+    fn link_dylib_by_path(&mut self, path: &Path, _as_needed: bool) {
+        self.link_arg(path);
+    }
+
     fn link_staticlib_by_name(&mut self, name: &str, verbatim: bool, _whole_archive: bool) {
         if verbatim {
             let path = find_native_static_library(name, verbatim, self.sess);

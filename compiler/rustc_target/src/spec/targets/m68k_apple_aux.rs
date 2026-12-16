@@ -31,6 +31,8 @@ pub(crate) fn target() -> Target {
             .into(),
         arch: Arch::M68k,
         options: TargetOptions {
+            // The target is named as the Clang Retro LLVM fork (and Retro68) name it, but the
+            // vendor stays `unknown`: `target_vendor = "apple"` selects code for Darwin.
             os: Os::Aux,
             families: cvs!["unix"],
             endian: Endian::Big,

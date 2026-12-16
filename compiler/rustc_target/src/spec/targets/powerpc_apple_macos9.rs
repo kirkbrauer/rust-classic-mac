@@ -26,6 +26,8 @@ pub(crate) fn target() -> Target {
         data_layout: "E-m:a-p:32:32-Fi32-i64:64-n32-f64:32:64".into(),
         arch: Arch::PowerPC,
         options: TargetOptions {
+            // The target is named as the Clang Retro LLVM fork (and Retro68) name it, but the
+            // vendor stays `unknown`: `target_vendor = "apple"` selects code for Darwin.
             os: Os::MacOsClassic,
             // `std` sits on the clang-retro Mac SDK's C library (picolibc and the SDK's Mac
             // layer), which is POSIX enough for std's unix layer.

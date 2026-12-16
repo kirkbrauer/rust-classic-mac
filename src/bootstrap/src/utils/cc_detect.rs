@@ -29,6 +29,17 @@ use crate::core::config::flags::Subcommand;
 use crate::core::config::{CompressDebuginfo, TargetSelection};
 use crate::core::session::{CLang, Session};
 use crate::utils::exec::{BootstrapCommand, command};
+/// The name `cc` gets for a target. The classic Mac OS and A/UX targets are named with the
+/// vendor `apple`, as LLVM names them, but they are not Darwin, and `cc` would look for an Xcode
+/// SDK for them: it gets their names with the vendor `unknown`.
+fn cc_target_name(target: TargetSelection) -> String {
+    if target.is_classic_apple() {
+        target.triple.replacen("-apple-", "-unknown-", 1)
+    } else {
+        target.triple.to_string()
+    }
+}
+
 /// Creates and configures a new [`cc::Build`] instance for the given target.
 fn new_cc_build(sess: &Session, target: TargetSelection) -> cc::Build {
     let mut cfg = cc::Build::new();
@@ -38,7 +49,7 @@ fn new_cc_build(sess: &Session, target: TargetSelection) -> cc::Build {
         .debug(false)
         // We have to configure out_dir, otherwise flag_if_supported will not work
         .out_dir(sess.tempdir().join("cc-rs-out-dir"))
-        .target(&target.triple)
+        .target(&cc_target_name(target))
         .host(&sess.host_target.triple);
 
     match sess.config.compress_debuginfo(target) {

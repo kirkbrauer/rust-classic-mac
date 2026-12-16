@@ -556,7 +556,7 @@ pub fn std_cargo(
     // This place also serves as an extension point if we ever wanted to raise
     // rustc's default deployment target while keeping the prebuilt `std` at
     // a lower version, so it's kinda nice to have in any case.
-    if target.contains("apple") && !builder.config.dry_run() {
+    if target.is_apple() && !builder.config.dry_run() {
         // Query rustc for the deployment target, and the associated env var.
         // The env var is one of the standard `*_DEPLOYMENT_TARGET` vars, i.e.
         // `MACOSX_DEPLOYMENT_TARGET`, `IPHONEOS_DEPLOYMENT_TARGET`, etc.

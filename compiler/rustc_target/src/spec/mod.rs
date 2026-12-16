@@ -1458,9 +1458,9 @@ supported_targets! {
     ("aarch64-unknown-helenos", aarch64_unknown_helenos),
     ("i686-unknown-helenos", i686_unknown_helenos),
     ("powerpc-unknown-helenos", powerpc_unknown_helenos),
-    ("powerpc-unknown-macos9", powerpc_unknown_macos9),
-    ("m68k-unknown-macosclassic", m68k_unknown_macosclassic),
-    ("m68k-unknown-aux", m68k_unknown_aux),
+    ("powerpc-apple-macos9", powerpc_apple_macos9),
+    ("m68k-apple-macos", m68k_apple_macos),
+    ("m68k-apple-aux", m68k_apple_aux),
     ("sparc64-unknown-helenos", sparc64_unknown_helenos),
     ("x86_64-unknown-helenos", x86_64_unknown_helenos),
 

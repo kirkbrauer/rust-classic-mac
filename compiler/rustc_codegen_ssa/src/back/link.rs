@@ -1638,7 +1638,9 @@ fn link_natively(
         }
     }
 
-    if sess.target.is_like_aix {
+    // (A classic Mac OS application is not an XCOFF file: the PEF linker leaves the symbols and
+    // the debug information out, and there is nothing to strip.)
+    if sess.target.is_like_aix && sess.target.os != Os::MacOsClassic {
         // `llvm-strip` doesn't work for AIX - their strip must be used.
         if !sess.host.is_like_aix {
             sess.dcx().emit_warn(diagnostics::AixStripNotUsed);
@@ -2590,6 +2592,11 @@ fn add_linked_symbol_object(
         && (crate_type != CrateType::Executable
             || sess.opts.unstable_opts.export_executable_symbols);
     if linked_symbols.is_empty() && !should_export_symbols {
+        return;
+    }
+    // In XCOFF the symbols of this object come out as definitions, which collide with the real
+    // ones. The PEF linker keeps what the entry point reaches and needs no list.
+    if sess.target.is_like_aix && sess.target.os == Os::MacOsClassic {
         return;
     }
 
@@ -3612,7 +3619,8 @@ fn add_upstream_rust_crates(
         .get(&crate_type)
         .expect("failed to find crate type in dependency format list");
 
-    if sess.target.is_like_aix {
+    // (Classic Mac OS on PowerPC has AIX's object format, but not its linker.)
+    if sess.target.is_like_aix && sess.target.os != Os::MacOsClassic {
         // Unlike ELF linkers, AIX doesn't feature `DT_SONAME` to override
         // the dependency name when outputting a shared library. Thus, `ld` will
         // use the full path to shared libraries as the dependency if passed it
