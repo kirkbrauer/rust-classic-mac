@@ -69,6 +69,7 @@ cfg_select! {
             target_os = "hurd",
             target_os = "aix",
             target_os = "wasi",
+            target_os = "macosclassic",
         )))]
         pub use unix::set_name;
         #[cfg(any(
@@ -99,6 +100,7 @@ cfg_select! {
             target_os = "hurd",
             target_os = "aix",
             target_os = "wasi",
+            target_os = "macosclassic",
         ))]
         pub use unsupported::set_name;
     }

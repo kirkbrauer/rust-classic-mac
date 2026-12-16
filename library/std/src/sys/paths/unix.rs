@@ -382,8 +382,9 @@ pub fn current_exe() -> io::Result<PathBuf> {
     path.canonicalize()
 }
 
-// A/UX has no way to ask for the path of the running program.
-#[cfg(target_os = "aux")]
+// A/UX has no way to ask for the path of the running program. Nor has classic Mac OS's C
+// library: argv[0] is only the application's name (from CurApName), with no folder.
+#[cfg(any(target_os = "aux", target_os = "macosclassic"))]
 pub fn current_exe() -> io::Result<PathBuf> {
     Err(io::Error::UNSUPPORTED_PLATFORM)
 }
@@ -447,6 +448,7 @@ pub fn home_dir() -> Option<PathBuf> {
         target_os = "horizon",
         target_os = "vita",
         target_os = "nuttx",
+        target_os = "macosclassic",
         all(target_vendor = "apple", not(target_os = "macos")),
     ))]
     unsafe fn fallback() -> Option<OsString> {
@@ -471,6 +473,7 @@ pub fn home_dir() -> Option<PathBuf> {
         target_os = "vita",
         target_os = "nuttx",
         target_os = "aux",
+        target_os = "macosclassic",
         all(target_vendor = "apple", not(target_os = "macos")),
     )))]
     unsafe fn fallback() -> Option<OsString> {

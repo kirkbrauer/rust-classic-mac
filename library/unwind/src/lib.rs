@@ -18,7 +18,7 @@ cfg_select! {
     target_env = "msvc" => {
         // Windows MSVC no extra unwinder support needed
     }
-    any(target_os = "none", target_os = "espidf", target_os = "nuttx") => {
+    any(target_os = "none", target_os = "espidf", target_os = "nuttx", target_os = "macosclassic") => {
         // These "unix" family members do not have unwinder.
     }
     any(

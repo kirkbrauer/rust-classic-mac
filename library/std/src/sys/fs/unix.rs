@@ -270,6 +270,7 @@ cfg_select! {
         target_os = "horizon",
         target_os = "vita",
         target_os = "aux",
+        target_os = "macosclassic",
         target_os = "nto",
         target_os = "qnx",
         target_os = "vxworks",
@@ -807,6 +808,7 @@ impl ReadDir {
                 target_os = "horizon",
                 target_os = "vita",
                 target_os = "aux",
+                target_os = "macosclassic",
                 target_os = "nto",
                 target_os = "qnx",
                 target_os = "vxworks",
@@ -1025,6 +1027,7 @@ impl Drop for DirStream {
             target_os = "qnx",
             target_os = "vita",
             target_os = "aux",
+            target_os = "macosclassic",
             target_os = "espidf",
             target_os = "horizon",
             target_os = "vxworks",
@@ -1066,6 +1069,7 @@ impl DirEntry {
                 target_os = "qnx",
                 target_os = "vita",
                 target_os = "aux",
+                target_os = "macosclassic",
                 target_os = "espidf",
                 target_os = "horizon",
                 target_os = "vxworks",
@@ -2131,10 +2135,26 @@ pub fn readlink(c_path: &CStr) -> io::Result<PathBuf> {
     }
 }
 
+#[cfg(not(target_os = "macosclassic"))]
 pub fn symlink(original: &CStr, link: &CStr) -> io::Result<()> {
     cvt(unsafe { libc::symlink(original.as_ptr(), link.as_ptr()) }).map(|_| ())
 }
 
+// Classic Mac OS file systems (MFS, HFS, HFS+ under Mac OS 8.1 and later) have aliases, which are
+// Finder files, but no symbolic or hard links, and the C library has neither call.
+#[cfg(target_os = "macosclassic")]
+pub fn symlink(original: &CStr, link: &CStr) -> io::Result<()> {
+    let _ = (original, link);
+    Err(io::const_error!(io::ErrorKind::Unsupported, "symbolic links are not supported"))
+}
+
+#[cfg(target_os = "macosclassic")]
+pub fn link(original: &CStr, link: &CStr) -> io::Result<()> {
+    let _ = (original, link);
+    Err(io::const_error!(io::ErrorKind::Unsupported, "hard links are not supported"))
+}
+
+#[cfg(not(target_os = "macosclassic"))]
 pub fn link(original: &CStr, link: &CStr) -> io::Result<()> {
     cfg_select! {
         any(
@@ -2241,6 +2261,18 @@ fn set_times_impl(p: &CStr, times: FileTimes, follow_symlinks: bool) -> io::Resu
         ) => {
             let _ = (p, times, follow_symlinks);
             Err(io::const_error!(io::ErrorKind::Unsupported, "setting file times not supported"))
+        }
+        target_os = "macosclassic" => {
+            // A Mac file or folder has a modification date and no access date. The C library's
+            // utime sets it on both; it has no utimensat, and futimens needs an open file, which
+            // a folder cannot be. A Mac file system has no symbolic links, so following them or
+            // not is the same.
+            let _ = follow_symlinks;
+            let Some(modified) = times.modified else { return Ok(()) };
+            let ts = file_time_to_timespec(Some(modified))?;
+            let buf = libc::utimbuf { actime: ts.tv_sec, modtime: ts.tv_sec };
+            cvt(unsafe { libc::utime(p.as_ptr(), &buf) })?;
+            Ok(())
         }
         target_vendor = "apple" => {
             // Apple platforms use setattrlist which supports setting times on symlinks
@@ -2507,7 +2539,7 @@ pub fn fchown(fd: c_int, uid: u32, gid: u32) -> io::Result<()> {
     Ok(())
 }
 
-#[cfg(not(any(target_os = "vxworks", target_os = "wasi")))]
+#[cfg(not(any(target_os = "vxworks", target_os = "wasi", target_os = "macosclassic")))]
 pub fn lchown(path: &Path, uid: u32, gid: u32) -> io::Result<()> {
     run_path_with_cstr(path, &|path| {
         cvt(unsafe { libc::lchown(path.as_ptr(), uid as libc::uid_t, gid as libc::gid_t) })
@@ -2521,7 +2553,19 @@ pub fn lchown(path: &Path, uid: u32, gid: u32) -> io::Result<()> {
     Err(io::const_error!(io::ErrorKind::Unsupported, "lchown not supported by vxworks"))
 }
 
-#[cfg(not(any(target_os = "fuchsia", target_os = "vxworks", target_os = "wasi")))]
+// The C library has no lchown (a Mac has no symbolic links, and no owners either).
+#[cfg(target_os = "macosclassic")]
+pub fn lchown(path: &Path, uid: u32, gid: u32) -> io::Result<()> {
+    let (_, _, _) = (path, uid, gid);
+    Err(io::const_error!(io::ErrorKind::Unsupported, "lchown not supported"))
+}
+
+#[cfg(not(any(
+    target_os = "fuchsia",
+    target_os = "vxworks",
+    target_os = "wasi",
+    target_os = "macosclassic"
+)))]
 pub fn chroot(dir: &Path) -> io::Result<()> {
     run_path_with_cstr(dir, &|dir| cvt(unsafe { libc::chroot(dir.as_ptr()) }).map(|_| ()))
 }
@@ -2530,6 +2574,12 @@ pub fn chroot(dir: &Path) -> io::Result<()> {
 pub fn chroot(dir: &Path) -> io::Result<()> {
     let _ = dir;
     Err(io::const_error!(io::ErrorKind::Unsupported, "chroot not supported by vxworks"))
+}
+
+#[cfg(target_os = "macosclassic")]
+pub fn chroot(dir: &Path) -> io::Result<()> {
+    let _ = dir;
+    Err(io::const_error!(io::ErrorKind::Unsupported, "chroot not supported"))
 }
 
 #[cfg(not(target_os = "wasi"))]
@@ -2548,6 +2598,7 @@ pub use remove_dir_impl::remove_dir_all;
     target_os = "horizon",
     target_os = "vita",
     target_os = "aux",
+    target_os = "macosclassic",
     target_os = "nto",
     target_os = "qnx",
     target_os = "vxworks",
@@ -2565,6 +2616,7 @@ mod remove_dir_impl {
     target_os = "horizon",
     target_os = "vita",
     target_os = "aux",
+    target_os = "macosclassic",
     target_os = "nto",
     target_os = "qnx",
     target_os = "vxworks",

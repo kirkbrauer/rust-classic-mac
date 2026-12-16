@@ -1,5 +1,11 @@
 #[cfg_attr(
-    any(target_os = "espidf", target_os = "horizon", target_os = "nuttx", target_os = "l4re"),
+    any(
+        target_os = "espidf",
+        target_os = "horizon",
+        target_os = "nuttx",
+        target_os = "l4re",
+        target_os = "macosclassic"
+    ),
     allow(unused)
 )]
 mod common;
@@ -18,7 +24,10 @@ cfg_select! {
         target_os = "horizon",
         target_os = "vita",
         target_os = "nuttx",
-        target_os = "l4re"
+        target_os = "l4re",
+        // Classic Mac OS runs one application in its partition; the C library has no fork or
+        // exec (they fail with ENOSYS), so Command fails with Unsupported here.
+        target_os = "macosclassic"
     ) => {
         mod unsupported;
         use unsupported as imp;

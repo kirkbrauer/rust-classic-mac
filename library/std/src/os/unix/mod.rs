@@ -44,6 +44,8 @@ mod platform {
     pub use crate::os::android::*;
     #[cfg(target_os = "aux")]
     pub use crate::os::aux::*;
+    #[cfg(target_os = "macosclassic")]
+    pub use crate::os::macosclassic::*;
     #[cfg(target_os = "cygwin")]
     pub use crate::os::cygwin::*;
     #[cfg(target_vendor = "apple")]

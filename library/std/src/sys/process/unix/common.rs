@@ -726,8 +726,15 @@ pub fn getpid() -> u32 {
     unsafe { libc::getpid() as u32 }
 }
 
+#[cfg(not(target_os = "macosclassic"))]
 pub fn getppid() -> u32 {
     unsafe { libc::getppid() as u32 }
+}
+
+// A classic Mac OS application has no parent process (the C library has no getppid).
+#[cfg(target_os = "macosclassic")]
+pub fn getppid() -> u32 {
+    0
 }
 
 pub fn getuid() -> u32 {

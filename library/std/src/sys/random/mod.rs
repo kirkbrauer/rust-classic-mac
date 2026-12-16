@@ -28,7 +28,7 @@ cfg_select! {
         mod arc4random;
         pub use arc4random::fill_bytes;
     }
-    target_os = "emscripten" => {
+    any(target_os = "emscripten", target_os = "macosclassic") => {
         mod getentropy;
         pub use getentropy::fill_bytes;
     }

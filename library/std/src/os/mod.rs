@@ -89,6 +89,8 @@ pub mod aix;
 pub mod android;
 #[cfg(target_os = "aux")]
 pub mod aux;
+#[cfg(target_os = "macosclassic")]
+pub mod macosclassic;
 #[cfg(target_os = "cygwin")]
 pub mod cygwin;
 #[cfg(target_os = "dragonfly")]

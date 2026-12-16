@@ -3,8 +3,9 @@ use crate::ffi::c_int;
 use crate::ffi::{CStr, c_char};
 use crate::{fmt, io};
 
-// A/UX has no threads and no function for this: `errno` is a plain variable.
-#[cfg(target_os = "aux")]
+// A/UX has no threads and no function for this: `errno` is a plain variable. So is the
+// classic Mac OS C library's (picolibc with a global errno; threads are cooperative).
+#[cfg(any(target_os = "aux", target_os = "macosclassic"))]
 pub fn errno_location() -> *mut c_int {
     &raw mut libc::errno
 }
@@ -14,7 +15,8 @@ unsafe extern "C" {
         target_os = "vxworks",
         target_os = "rtems",
         target_os = "wasi",
-        target_os = "aux"
+        target_os = "aux",
+        target_os = "macosclassic"
     )))]
     #[cfg_attr(
         any(
@@ -228,6 +230,8 @@ pub fn format_error(errno: i32, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                     target_env = "newlib",
                     target_os = "cygwin",
                     target_env = "uclibc",
+                    // picolibc's `strerror_r` is the GNU one, which returns a pointer.
+                    target_os = "macosclassic",
                 ),
                 not(target_env = "ohos")
             ),

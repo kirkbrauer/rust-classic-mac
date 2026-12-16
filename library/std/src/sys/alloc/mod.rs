@@ -6,7 +6,14 @@ use crate::ptr;
 // The minimum alignment guaranteed by the architecture. This value is used to
 // add fast paths for low alignment values.
 #[allow(dead_code)]
-const MIN_ALIGN: usize = if cfg!(any(
+const MIN_ALIGN: usize = if cfg!(all(target_arch = "m68k", target_os = "macosclassic")) {
+    // Classic Mac OS on 68k: the C library's `malloc` is the Memory Manager's `NewPtr`, which
+    // aligns to 2 on the 68000 Memory Manager (measured on System 2.0, 3.0 and 6.0.8; 16 under
+    // System 7.6.1 on a 68040 and under Mac OS 9). Every 68k type is aligned to at most 2; a
+    // bigger alignment goes through `posix_memalign`. On PowerPC the default below (8) holds
+    // (16 measured on Mac OS 9.2.1).
+    2
+} else if cfg!(any(
     all(target_arch = "riscv32", any(target_os = "espidf", target_os = "zkvm")),
     all(target_arch = "xtensa", target_os = "espidf"),
     // A/UX's `malloc` aligns to 4.

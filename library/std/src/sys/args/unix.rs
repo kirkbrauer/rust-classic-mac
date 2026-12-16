@@ -86,6 +86,7 @@ pub fn args() -> Args {
     target_os = "rtems",
     target_os = "nuttx",
     target_os = "aux",
+    target_os = "macosclassic",
 ))]
 mod imp {
     use crate::ffi::c_char;

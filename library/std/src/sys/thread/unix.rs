@@ -28,13 +28,21 @@ use crate::{cmp, io, ptr, sys};
     target_os = "l4re",
     target_os = "vxworks",
     target_os = "espidf",
-    target_os = "nuttx"
+    target_os = "nuttx",
+    target_os = "macosclassic"
 )))]
 pub const DEFAULT_MIN_STACK_SIZE: usize = 2 * 1024 * 1024;
 #[cfg(target_os = "l4re")]
 pub const DEFAULT_MIN_STACK_SIZE: usize = 1024 * 1024;
 #[cfg(target_os = "vxworks")]
 pub const DEFAULT_MIN_STACK_SIZE: usize = 256 * 1024;
+// Classic Mac OS: a Thread Manager stack is a block of the application's heap, inside its
+// partition (the SIZE resource: by default 1 MB on 68k and 2 MB on PowerPC, the SDK linkers'
+// --size). 64 KB is a choice, twice the C library's own default of 32 KB; nothing measured it.
+// The Thread Manager does not detect a stack overflow on 68k, so a too-deep recursion silently
+// overwrites the heap.
+#[cfg(target_os = "macosclassic")]
+pub const DEFAULT_MIN_STACK_SIZE: usize = 64 * 1024;
 #[cfg(any(target_os = "espidf", target_os = "nuttx"))]
 pub const DEFAULT_MIN_STACK_SIZE: usize = 0; // 0 indicates that the stack size configured in the ESP-IDF/NuttX menuconfig system should be used
 

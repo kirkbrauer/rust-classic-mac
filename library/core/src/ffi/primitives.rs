@@ -98,6 +98,10 @@ mod c_char_definition {
         //   Chars are signed by default on the Vita, and VITASDK follows that convention.
         //   https://github.com/vitasdk/buildscripts/blob/09c533b771591ecde88864b6acad28ffb688dbd4/patches/gcc/0001-gcc-10.patch#L33-L34
         //
+        // Classic Mac OS:
+        //   The clang-retro SDK's clang, which builds the C library, makes char signed for both
+        //   m68k-apple-macos and powerpc-apple-macos9 (`(char)-1 < 0` is 1).
+        //
         // L4Re:
         //   The kernel builds with -funsigned-char on all targets (but userspace follows the
         //   architecture defaults). As we only have a target for userspace apps so there are no
@@ -107,6 +111,7 @@ mod c_char_definition {
             not(windows),
             not(target_vendor = "apple"),
             not(target_os = "vita"),
+            not(target_os = "macosclassic"),
             any(
                 target_arch = "aarch64",
                 target_arch = "arm",

@@ -380,6 +380,7 @@ cfg_select! {
     target_os = "vita",
     target_os = "nuttx",
     target_os = "l4re",
+    target_os = "macosclassic",
 ))]
 pub fn unsupported<T>() -> crate::io::Result<T> {
     Err(unsupported_err())
@@ -391,6 +392,7 @@ pub fn unsupported<T>() -> crate::io::Result<T> {
     target_os = "vita",
     target_os = "nuttx",
     target_os = "l4re",
+    target_os = "macosclassic",
 ))]
 pub fn unsupported_err() -> crate::io::Error {
     io::Error::UNSUPPORTED_PLATFORM
