@@ -40,7 +40,13 @@ cfg_select! {
         target_os = "solid_asp3",
         all(
             target_family = "unix",
-            not(any(target_os = "espidf", target_os = "nuttx", target_os = "macosclassic"))
+            not(any(
+                target_os = "espidf",
+                target_os = "nuttx",
+                // Classic Mac OS unwinds only when std is built with panic=unwind; built with
+                // panic=abort (the default) the unwind crate has no libunwind, as before.
+                all(target_os = "macosclassic", not(panic = "unwind")),
+            ))
         ),
         all(target_vendor = "fortanix", target_env = "sgx"),
         target_family = "wasm",

@@ -22,9 +22,10 @@ cfg_select! {
     any(target_os = "none", target_os = "espidf", target_os = "nuttx") => {
         // These "unix" family members do not have unwinder.
     }
-    target_os = "macosclassic" => {
-        // No unwinder either, but std's copy of backtrace-rs names libunwind's calls on every
-        // unix: weak stand-ins for the linker (macosclassic.rs).
+    all(target_os = "macosclassic", not(panic = "unwind")) => {
+        // Built with panic=abort (the default): no unwinder, but std's copy of backtrace-rs names
+        // libunwind's calls on every unix: weak stand-ins for the linker (macosclassic.rs). With
+        // panic=unwind the arm below applies: LLVM's libunwind, linked as libunwind.a.
         mod macosclassic;
     }
     any(
@@ -237,6 +238,13 @@ unsafe extern "C" {}
 unsafe extern "C" {}
 
 #[cfg(target_os = "aix")]
+#[link(name = "unwind")]
+unsafe extern "C" {}
+
+// Classic Mac OS: LLVM's libunwind, built for the SDK's C library (DWARF CFI in .eh_frame on 68k,
+// traceback tables on PowerPC). Only a program built with panic=unwind asks for it; the linker
+// (mac-toolbox-rs tools/mac_link.py) finds libunwind.a beside the C library.
+#[cfg(all(target_os = "macosclassic", panic = "unwind"))]
 #[link(name = "unwind")]
 unsafe extern "C" {}
 

@@ -36,6 +36,11 @@ cfg_select! {
             not(target_os = "nuttx"),
             not(target_os = "macosclassic")
         ),
+        // Classic Mac OS: libunwind is linked only into programs built with panic=unwind, so the
+        // personality routine (which calls it) is left out of panic=abort builds, which stay
+        // exactly as they were (no personality routine, as before unwinding was added). In such a
+        // program a C++ exception that reaches Rust frames is not turned into an abort.
+        all(target_os = "macosclassic", panic = "unwind"),
         all(target_vendor = "fortanix", target_env = "sgx"),
     ) => {
         mod gcc;

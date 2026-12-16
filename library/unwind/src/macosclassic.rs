@@ -1,4 +1,6 @@
-//! Classic Mac OS has no unwinder: panics abort, and the C library has no libunwind. std's copy
+//! Classic Mac OS built with panic=abort (the targets' default) has no unwinder: panics abort, and
+//! the program links no libunwind (a panic=unwind build links LLVM's libunwind instead, and this
+//! module is left out). std's copy
 //! of backtrace-rs takes libunwind's calls on every unix target. std itself does not walk the
 //! stack on this target (`Backtrace::capture` is `Unsupported`, a panic's backtrace says so), but
 //! its frame code still names `_Unwind_GetIP` and friends when a program uses `Backtrace`, so

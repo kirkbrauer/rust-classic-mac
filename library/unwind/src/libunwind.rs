@@ -32,9 +32,57 @@ unsafe extern "C-unwind" {
 unsafe extern "C" {
     pub fn _Unwind_DeleteException(exception: *mut _Unwind_Exception);
     pub fn _Unwind_GetLanguageSpecificData(ctx: *mut _Unwind_Context) -> *mut c_void;
+}
+#[cfg(not(all(target_arch = "m68k", target_os = "macosclassic")))]
+unsafe extern "C" {
     pub fn _Unwind_GetRegionStart(ctx: *mut _Unwind_Context) -> _Unwind_Ptr;
     pub fn _Unwind_GetTextRelBase(ctx: *mut _Unwind_Context) -> _Unwind_Ptr;
     pub fn _Unwind_GetDataRelBase(ctx: *mut _Unwind_Context) -> _Unwind_Ptr;
+}
+
+// On 68k classic Mac OS a C function returns a pointer in A0 and an integer in D0. libunwind's
+// functions that return `uintptr_t` (an integer: D0) are declared here with integer results and
+// wrapped, so that the rest of std keeps the pointer types. Only _Unwind_GetLanguageSpecificData
+// returns a pointer (`void *`, A0) there, as declared above.
+//
+// The wrappers pass each result through `black_box` to work around an M68k backend bug (both
+// cast directions; fix: llvm-m68k-tailcall-ret.patch; remove black_box once rustc's LLVM has it):
+// a tail call across a ptr/int cast (`jmp _Unwind_GetIPInfo`) leaves D0 where callers read A0.
+#[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+mod int_returns {
+    use core::ffi::c_int;
+
+    use super::_Unwind_Context;
+
+    unsafe extern "C" {
+        #[link_name = "_Unwind_GetRegionStart"]
+        pub fn get_region_start(ctx: *mut _Unwind_Context) -> usize;
+        #[link_name = "_Unwind_GetTextRelBase"]
+        pub fn get_text_rel_base(ctx: *mut _Unwind_Context) -> usize;
+        #[link_name = "_Unwind_GetDataRelBase"]
+        pub fn get_data_rel_base(ctx: *mut _Unwind_Context) -> usize;
+        #[link_name = "_Unwind_GetGR"]
+        pub fn get_gr(ctx: *mut _Unwind_Context, reg_index: c_int) -> usize;
+        #[link_name = "_Unwind_GetIPInfo"]
+        pub fn get_ip_info(ctx: *mut _Unwind_Context, ip_before_insn: *mut c_int) -> usize;
+        #[link_name = "_Unwind_SetGR"]
+        pub fn set_gr(ctx: *mut _Unwind_Context, reg_index: c_int, value: usize);
+        #[link_name = "_Unwind_SetIP"]
+        pub fn set_ip(ctx: *mut _Unwind_Context, value: usize);
+    }
+}
+
+#[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+pub unsafe fn _Unwind_GetRegionStart(ctx: *mut _Unwind_Context) -> _Unwind_Ptr {
+    core::ptr::with_exposed_provenance(core::hint::black_box(unsafe { int_returns::get_region_start(ctx) }))
+}
+#[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+pub unsafe fn _Unwind_GetTextRelBase(ctx: *mut _Unwind_Context) -> _Unwind_Ptr {
+    core::ptr::with_exposed_provenance(core::hint::black_box(unsafe { int_returns::get_text_rel_base(ctx) }))
+}
+#[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+pub unsafe fn _Unwind_GetDataRelBase(ctx: *mut _Unwind_Context) -> _Unwind_Ptr {
+    core::ptr::with_exposed_provenance(core::hint::black_box(unsafe { int_returns::get_data_rel_base(ctx) }))
 }
 
 cfg_select! {
@@ -55,6 +103,7 @@ cfg_select! {
             all(feature = "llvm-libunwind", any(target_os = "fuchsia", target_os = "linux")),
             link(name = "unwind", kind = "static", modifiers = "-bundle")
         )]
+        #[cfg(not(all(target_arch = "m68k", target_os = "macosclassic")))]
         unsafe extern "C" {
             pub fn _Unwind_GetGR(ctx: *mut _Unwind_Context, reg_index: c_int) -> _Unwind_Word;
             pub fn _Unwind_SetGR(ctx: *mut _Unwind_Context, reg_index: c_int, value: _Unwind_Word);
@@ -63,6 +112,29 @@ cfg_select! {
                 ctx: *mut _Unwind_Context,
                 ip_before_insn: *mut c_int,
             ) -> _Unwind_Word;
+        }
+
+        // 68k classic Mac OS: integer results come back in D0 (see `int_returns` above).
+        #[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+        pub unsafe fn _Unwind_GetGR(ctx: *mut _Unwind_Context, reg_index: c_int) -> _Unwind_Word {
+            core::ptr::with_exposed_provenance(core::hint::black_box(unsafe { int_returns::get_gr(ctx, reg_index) }))
+        }
+        #[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+        pub unsafe fn _Unwind_SetGR(ctx: *mut _Unwind_Context, reg_index: c_int, value: _Unwind_Word) {
+            unsafe { int_returns::set_gr(ctx, reg_index, value.expose_provenance()) }
+        }
+        #[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+        pub unsafe fn _Unwind_SetIP(ctx: *mut _Unwind_Context, value: _Unwind_Word) {
+            unsafe { int_returns::set_ip(ctx, value.expose_provenance()) }
+        }
+        #[cfg(all(target_arch = "m68k", target_os = "macosclassic"))]
+        pub unsafe fn _Unwind_GetIPInfo(
+            ctx: *mut _Unwind_Context,
+            ip_before_insn: *mut c_int,
+        ) -> _Unwind_Word {
+            core::ptr::with_exposed_provenance(core::hint::black_box(unsafe {
+                int_returns::get_ip_info(ctx, ip_before_insn)
+            }))
         }
     }
     _ => {
