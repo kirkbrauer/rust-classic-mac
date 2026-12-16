@@ -148,6 +148,13 @@ impl Target {
                             "mixing PEF and non-PEF linker flavors"
                         )
                     }
+                    LinkerFlavor::MacCodeLld => {
+                        check_matches!(
+                            flavor,
+                            LinkerFlavor::MacCodeLld,
+                            "mixing CODE and non-CODE linker flavors"
+                        )
+                    }
                     LinkerFlavor::Unix(..) => {
                         check_matches!(
                             flavor,

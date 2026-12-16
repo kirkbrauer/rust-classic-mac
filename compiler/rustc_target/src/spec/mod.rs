@@ -126,6 +126,10 @@ pub enum LinkerFlavor {
     /// Fragment Manager application) out. Extracted from the "umbrella" `Unix` flavor due to its
     /// corresponding LLD flavor. There is no compiler-wrapped form.
     PefLld,
+    /// LLD's linker for classic Mac OS on the 68000 family: ELF objects in, a CODE resource out.
+    /// It is not the ELF linker (`Gnu`): it takes none of that linker's options and writes no
+    /// ELF file. There is no compiler-wrapped form.
+    MacCodeLld,
     /// Basic Unix-like linker for "any other Unix" targets (Solaris/illumos, L4Re, MSP430, etc),
     /// possibly with non-GNU extensions (both naked and compiler-wrapped forms).
     /// LLD doesn't support any of these.
@@ -153,6 +157,7 @@ pub enum LinkerFlavorCli {
     Darwin(Cc, Lld),
     WasmLld(Cc),
     PefLld,
+    MacCodeLld,
     Unix(Cc),
     // Note: `Msvc(Lld::No)` is also a stable value.
     Msvc(Lld),
@@ -175,6 +180,7 @@ impl LinkerFlavorCli {
             | LinkerFlavorCli::Darwin(..)
             | LinkerFlavorCli::WasmLld(..)
             | LinkerFlavorCli::PefLld
+            | LinkerFlavorCli::MacCodeLld
             | LinkerFlavorCli::Unix(..)
             | LinkerFlavorCli::Msvc(Lld::Yes)
             | LinkerFlavorCli::EmCc
@@ -196,6 +202,7 @@ crate::target_spec_enum! {
         Ld = "gnu",
         Link = "link",
         Pef = "pef",
+        MacCode = "maccode",
     }
 
     parse_error_type = "LLD flavor";
@@ -212,6 +219,7 @@ impl LinkerFlavor {
             LinkerFlavorCli::Darwin(cc, lld) => LinkerFlavor::Darwin(cc, lld),
             LinkerFlavorCli::WasmLld(cc) => LinkerFlavor::WasmLld(cc),
             LinkerFlavorCli::PefLld => LinkerFlavor::PefLld,
+            LinkerFlavorCli::MacCodeLld => LinkerFlavor::MacCodeLld,
             LinkerFlavorCli::Unix(cc) => LinkerFlavor::Unix(cc),
             LinkerFlavorCli::Msvc(lld) => LinkerFlavor::Msvc(lld),
             LinkerFlavorCli::EmCc => LinkerFlavor::EmCc,
@@ -223,20 +231,25 @@ impl LinkerFlavor {
                 LldFlavor::Ld if is_gnu => LinkerFlavor::Gnu(Cc::Yes, Lld::No),
                 LldFlavor::Ld64 => LinkerFlavor::Darwin(Cc::Yes, Lld::No),
                 LldFlavor::Wasm => LinkerFlavor::WasmLld(Cc::Yes),
-                LldFlavor::Ld | LldFlavor::Link | LldFlavor::Pef => LinkerFlavor::Unix(Cc::Yes),
+                LldFlavor::Ld | LldFlavor::Link | LldFlavor::Pef | LldFlavor::MacCode => {
+                    LinkerFlavor::Unix(Cc::Yes)
+                }
             },
             LinkerFlavorCli::Ld => match lld_flavor {
                 LldFlavor::Ld if is_gnu => LinkerFlavor::Gnu(Cc::No, Lld::No),
                 LldFlavor::Ld64 => LinkerFlavor::Darwin(Cc::No, Lld::No),
-                LldFlavor::Ld | LldFlavor::Wasm | LldFlavor::Link | LldFlavor::Pef => {
-                    LinkerFlavor::Unix(Cc::No)
-                }
+                LldFlavor::Ld
+                | LldFlavor::Wasm
+                | LldFlavor::Link
+                | LldFlavor::Pef
+                | LldFlavor::MacCode => LinkerFlavor::Unix(Cc::No),
             },
             LinkerFlavorCli::Lld(LldFlavor::Ld) => LinkerFlavor::Gnu(Cc::No, Lld::Yes),
             LinkerFlavorCli::Lld(LldFlavor::Ld64) => LinkerFlavor::Darwin(Cc::No, Lld::Yes),
             LinkerFlavorCli::Lld(LldFlavor::Wasm) => LinkerFlavor::WasmLld(Cc::No),
             LinkerFlavorCli::Lld(LldFlavor::Link) => LinkerFlavor::Msvc(Lld::Yes),
             LinkerFlavorCli::Lld(LldFlavor::Pef) => LinkerFlavor::PefLld,
+            LinkerFlavorCli::Lld(LldFlavor::MacCode) => LinkerFlavor::MacCodeLld,
             LinkerFlavorCli::Em => LinkerFlavor::EmCc,
         }
     }
@@ -252,6 +265,7 @@ impl LinkerFlavor {
             LinkerFlavor::Darwin(_, Lld::Yes) => LinkerFlavorCli::Lld(LldFlavor::Ld64),
             LinkerFlavor::WasmLld(..) => LinkerFlavorCli::Lld(LldFlavor::Wasm),
             LinkerFlavor::PefLld => LinkerFlavorCli::Lld(LldFlavor::Pef),
+            LinkerFlavor::MacCodeLld => LinkerFlavorCli::Lld(LldFlavor::MacCode),
             LinkerFlavor::Gnu(..) | LinkerFlavor::Darwin(..) | LinkerFlavor::Unix(..) => {
                 LinkerFlavorCli::Ld
             }
@@ -270,6 +284,7 @@ impl LinkerFlavor {
             LinkerFlavor::Darwin(cc, lld) => LinkerFlavorCli::Darwin(cc, lld),
             LinkerFlavor::WasmLld(cc) => LinkerFlavorCli::WasmLld(cc),
             LinkerFlavor::PefLld => LinkerFlavorCli::PefLld,
+            LinkerFlavor::MacCodeLld => LinkerFlavorCli::MacCodeLld,
             LinkerFlavor::Unix(cc) => LinkerFlavorCli::Unix(cc),
             LinkerFlavor::Msvc(lld) => LinkerFlavorCli::Msvc(lld),
             LinkerFlavor::EmCc => LinkerFlavorCli::EmCc,
@@ -285,6 +300,7 @@ impl LinkerFlavor {
             }
             LinkerFlavorCli::WasmLld(cc) => (Some(cc), Some(Lld::Yes)),
             LinkerFlavorCli::PefLld => (Some(Cc::No), Some(Lld::Yes)),
+            LinkerFlavorCli::MacCodeLld => (Some(Cc::No), Some(Lld::Yes)),
             LinkerFlavorCli::Unix(cc) => (Some(cc), None),
             LinkerFlavorCli::Msvc(lld) => (Some(Cc::No), Some(lld)),
             LinkerFlavorCli::EmCc => (Some(Cc::Yes), Some(Lld::Yes)),
@@ -345,9 +361,11 @@ impl LinkerFlavor {
             LinkerFlavor::WasmLld(cc) => LinkerFlavor::WasmLld(cc_hint.unwrap_or(cc)),
             LinkerFlavor::Unix(cc) => LinkerFlavor::Unix(cc_hint.unwrap_or(cc)),
             LinkerFlavor::Msvc(lld) => LinkerFlavor::Msvc(lld_hint.unwrap_or(lld)),
-            LinkerFlavor::PefLld | LinkerFlavor::EmCc | LinkerFlavor::Bpf | LinkerFlavor::Llbc => {
-                self
-            }
+            LinkerFlavor::PefLld
+            | LinkerFlavor::MacCodeLld
+            | LinkerFlavor::EmCc
+            | LinkerFlavor::Bpf
+            | LinkerFlavor::Llbc => self,
         }
     }
 
@@ -371,6 +389,7 @@ impl LinkerFlavor {
                 | (LinkerFlavor::Darwin(..), LinkerFlavorCli::Darwin(..))
                 | (LinkerFlavor::WasmLld(..), LinkerFlavorCli::WasmLld(..))
                 | (LinkerFlavor::PefLld, LinkerFlavorCli::PefLld)
+                | (LinkerFlavor::MacCodeLld, LinkerFlavorCli::MacCodeLld)
                 | (LinkerFlavor::Unix(..), LinkerFlavorCli::Unix(..))
                 | (LinkerFlavor::Msvc(..), LinkerFlavorCli::Msvc(..))
                 | (LinkerFlavor::EmCc, LinkerFlavorCli::EmCc)
@@ -402,6 +421,7 @@ impl LinkerFlavor {
             LinkerFlavor::Darwin(..) => LldFlavor::Ld64,
             LinkerFlavor::WasmLld(..) => LldFlavor::Wasm,
             LinkerFlavor::PefLld => LldFlavor::Pef,
+            LinkerFlavor::MacCodeLld => LldFlavor::MacCode,
             LinkerFlavor::Msvc(..) => LldFlavor::Link,
         }
     }
@@ -418,6 +438,7 @@ impl LinkerFlavor {
             | LinkerFlavor::Darwin(_, Lld::Yes)
             | LinkerFlavor::WasmLld(..)
             | LinkerFlavor::PefLld
+            | LinkerFlavor::MacCodeLld
             | LinkerFlavor::EmCc
             | LinkerFlavor::Msvc(Lld::Yes) => true,
             LinkerFlavor::Gnu(..)
@@ -442,6 +463,7 @@ impl LinkerFlavor {
             | LinkerFlavor::Darwin(..)
             | LinkerFlavor::WasmLld(_)
             | LinkerFlavor::PefLld
+            | LinkerFlavor::MacCodeLld
             | LinkerFlavor::Msvc(_)
             | LinkerFlavor::Unix(_)
             | LinkerFlavor::Bpf
@@ -515,6 +537,7 @@ linker_flavor_cli_impls! {
     (LinkerFlavorCli::WasmLld(Cc::No)) "wasm-lld"
     (LinkerFlavorCli::WasmLld(Cc::Yes)) "wasm-lld-cc"
     (LinkerFlavorCli::PefLld) "pef-lld"
+    (LinkerFlavorCli::MacCodeLld) "code-lld"
     (LinkerFlavorCli::Unix(Cc::No)) "unix"
     (LinkerFlavorCli::Unix(Cc::Yes)) "unix-cc"
     (LinkerFlavorCli::Msvc(Lld::Yes)) "msvc-lld"
@@ -530,6 +553,7 @@ linker_flavor_cli_impls! {
     (LinkerFlavorCli::Lld(LldFlavor::Ld64)) "ld64.lld"
     (LinkerFlavorCli::Lld(LldFlavor::Link)) "lld-link"
     (LinkerFlavorCli::Lld(LldFlavor::Pef)) "pef-ld"
+    (LinkerFlavorCli::Lld(LldFlavor::MacCode)) "code-ld"
     (LinkerFlavorCli::Lld(LldFlavor::Wasm)) "wasm-ld"
     (LinkerFlavorCli::Em) "em"
 }
@@ -2741,6 +2765,7 @@ fn add_link_args_iter(
         }
         LinkerFlavor::WasmLld(..)
         | LinkerFlavor::PefLld
+        | LinkerFlavor::MacCodeLld
         | LinkerFlavor::Unix(..)
         | LinkerFlavor::EmCc
         | LinkerFlavor::Bpf

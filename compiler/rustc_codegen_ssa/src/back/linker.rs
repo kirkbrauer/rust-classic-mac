@@ -72,6 +72,7 @@ pub(crate) fn get_linker<'a>(
             | LinkerFlavor::Darwin(Cc::No, Lld::Yes)
             | LinkerFlavor::WasmLld(Cc::No)
             | LinkerFlavor::PefLld
+            | LinkerFlavor::MacCodeLld
             | LinkerFlavor::Msvc(Lld::Yes) => Command::lld(linker, flavor.lld_flavor()),
             LinkerFlavor::Msvc(Lld::No)
                 if sess.opts.cg.linker.is_none() && sess.target.linker.is_none() =>
@@ -143,7 +144,10 @@ pub(crate) fn get_linker<'a>(
             Box::new(AixLinker::new(cmd, sess)) as Box<dyn Linker>
         }
         LinkerFlavor::WasmLld(Cc::No) => Box::new(WasmLd::new(cmd, sess)) as Box<dyn Linker>,
-        LinkerFlavor::PefLld => Box::new(PefLinker { cmd, sess }) as Box<dyn Linker>,
+        // LLD's two linkers for classic Mac OS take the same arguments.
+        LinkerFlavor::PefLld | LinkerFlavor::MacCodeLld => {
+            Box::new(PefLinker { cmd, sess }) as Box<dyn Linker>
+        }
         LinkerFlavor::Gnu(cc, _)
         | LinkerFlavor::Darwin(cc, _)
         | LinkerFlavor::WasmLld(cc)

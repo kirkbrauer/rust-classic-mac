@@ -1,16 +1,18 @@
 use rustc_abi::Endian;
 
 use crate::spec::{
-    Arch, Cc, CodeModel, LinkerFlavor, Os, PanicStrategy, RelocModel, StdCrate, StdSupport, Target,
+    Arch, CodeModel, LinkerFlavor, Os, PanicStrategy, RelocModel, StdCrate, StdSupport, Target,
     TargetMetadata, TargetOptions, cvs,
 };
 
 // Classic Mac OS on the 68000 family (System 1 to Mac OS 8.1).
 //
 // LLVM's `m68k-apple-macos` triple (from the clang-retro fork) compiles ELF objects for the
-// 68000, with everything of two bytes or more aligned to 2, as on a Mac. A linker such as
-// `codelink.py` of the clang-retro Mac SDK puts them in a CODE resource. Toolbox calls are
-// A-line traps with the Pascal calling convention: make them with inline assembly.
+// 68000, with everything of two bytes or more aligned to 2, as on a Mac. LLD's linker for it
+// (`lld -flavor maccode`, or `code-ld`, of the same fork) puts them in a CODE resource. A program
+// that is its stand-in, such as `codelink.py` of the clang-retro Mac SDK, takes the same
+// arguments. Toolbox calls are A-line traps with the Pascal calling convention: make them with
+// inline assembly.
 pub(crate) fn target() -> Target {
     Target {
         llvm_target: "m68k-apple-macos".into(),
@@ -41,8 +43,8 @@ pub(crate) fn target() -> Target {
             // not touch shared Rust types.
             max_atomic_width: Some(32),
             singlethread: true,
-            linker_flavor: LinkerFlavor::Unix(Cc::No),
-            linker: Some("codelink".into()),
+            linker_flavor: LinkerFlavor::MacCodeLld,
+            linker: Some("code-ld".into()),
             executables: true,
             // The C library's start-up (`__crt_main`) calls `main(1, argv)`, with the
             // application's name as argv[0].

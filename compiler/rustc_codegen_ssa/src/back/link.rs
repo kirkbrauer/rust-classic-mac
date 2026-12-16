@@ -1943,6 +1943,7 @@ pub fn linker_and_flavor(sess: &Session) -> (PathBuf, LinkerFlavor) {
                     | LinkerFlavor::Darwin(_, Lld::Yes)
                     | LinkerFlavor::WasmLld(..)
                     | LinkerFlavor::PefLld
+                    | LinkerFlavor::MacCodeLld
                     | LinkerFlavor::Msvc(Lld::Yes) => "lld",
                     LinkerFlavor::Gnu(..) | LinkerFlavor::Darwin(..) | LinkerFlavor::Unix(..) => {
                         "ld"
