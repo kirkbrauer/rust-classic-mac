@@ -1,8 +1,8 @@
 use rustc_abi::Endian;
 
 use crate::spec::{
-    Arch, Cc, CodeModel, LinkerFlavor, PanicStrategy, RelocModel, StdCrate, StdSupport, Target,
-    TargetMetadata, TargetOptions,
+    Arch, Cc, CodeModel, LinkerFlavor, Os, PanicStrategy, RelocModel, StdCrate, StdSupport, Target,
+    TargetMetadata, TargetOptions, cvs,
 };
 
 // Classic Mac OS on the 68000 family (System 1 to Mac OS 8.1).
@@ -18,8 +18,8 @@ pub(crate) fn target() -> Target {
             description: Some("68k classic Mac OS (System 1 to Mac OS 8.1)".into()),
             tier: Some(3),
             host_tools: Some(false),
-            std: Some(false),
-            standard_library_support: StdSupport::from_crate(StdCrate::Core),
+            std: Some(true),
+            standard_library_support: StdSupport::from_crate(StdCrate::Std),
         },
         pointer_width: 32,
         data_layout: "E-m:e-p:32:16:32-i8:8:8-i16:16:16-i32:16:32-i64:16:32-f32:16:32-f64:16:32-\
@@ -27,14 +27,26 @@ pub(crate) fn target() -> Target {
             .into(),
         arch: Arch::M68k,
         options: TargetOptions {
+            os: Os::MacOsClassic,
+            // `std` sits on the clang-retro Mac SDK's C library (picolibc and the SDK's Mac
+            // layer), which is POSIX enough for std's unix layer.
+            families: cvs!["unix"],
             endian: Endian::Big,
             cpu: "M68000".into(),
-            // The 68000 has no compare-and-swap instruction.
-            max_atomic_width: Some(0),
-            atomic_cas: false,
+            // The 68000 has no compare-and-swap instruction. Its threads (the C library's
+            // pthreads over the Thread Manager) are cooperative: one never runs in the middle of
+            // another's atomic operation, so LLVM may lower every atomic operation to plain loads
+            // and stores (AtomicExpand, with the module flag `thread-model` = `single`) and no
+            // library call is needed. That is not safe against interrupt-time code, which must
+            // not touch shared Rust types.
+            max_atomic_width: Some(32),
+            singlethread: true,
             linker_flavor: LinkerFlavor::Unix(Cc::No),
             linker: Some("codelink".into()),
             executables: true,
+            // The C library's start-up (`__crt_main`) calls `main(1, argv)`, with the
+            // application's name as argv[0].
+            main_needs_argc_argv: true,
             dynamic_linking: false,
             has_rpath: false,
             has_thread_local: false,

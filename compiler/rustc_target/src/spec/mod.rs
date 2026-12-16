@@ -1880,6 +1880,7 @@ crate::target_spec_enum! {
         Linux = "linux",
         LynxOs178 = "lynxos178",
         MacOs = "macos",
+        MacOsClassic = "macosclassic",
         Managarm = "managarm",
         Motor = "motor",
         NetBsd = "netbsd",

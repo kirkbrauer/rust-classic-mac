@@ -678,6 +678,7 @@ fn human_readable_target_os(os: Symbol) -> Option<&'static str> {
         Linux => "Linux",
         LynxOs178 => "LynxOS-178",
         MacOs => "macOS",
+        MacOsClassic => "classic Mac OS",
         Managarm => "Managarm",
         Motor => "Motor OS",
         NetBsd => "NetBSD",

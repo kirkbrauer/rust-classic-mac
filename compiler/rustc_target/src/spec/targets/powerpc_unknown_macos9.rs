@@ -1,8 +1,8 @@
 use rustc_abi::Endian;
 
 use crate::spec::{
-    Arch, BinaryFormat, Cc, LinkerFlavor, PanicStrategy, StdCrate, StdSupport, Target,
-    TargetMetadata, TargetOptions,
+    Arch, BinaryFormat, Cc, LinkerFlavor, Os, PanicStrategy, StdCrate, StdSupport, Target,
+    TargetMetadata, TargetOptions, cvs,
 };
 
 // Classic Mac OS on PowerPC (System 7.1.2 to Mac OS 9).
@@ -18,13 +18,17 @@ pub(crate) fn target() -> Target {
             description: Some("PowerPC classic Mac OS (System 7.1.2 to Mac OS 9)".into()),
             tier: Some(3),
             host_tools: Some(false),
-            std: Some(false),
-            standard_library_support: StdSupport::from_crate(StdCrate::Core),
+            std: Some(true),
+            standard_library_support: StdSupport::from_crate(StdCrate::Std),
         },
         pointer_width: 32,
         data_layout: "E-m:a-p:32:32-Fi32-i64:64-n32-f64:32:64".into(),
         arch: Arch::PowerPC,
         options: TargetOptions {
+            os: Os::MacOsClassic,
+            // `std` sits on the clang-retro Mac SDK's C library (picolibc and the SDK's Mac
+            // layer), which is POSIX enough for std's unix layer.
+            families: cvs!["unix"],
             endian: Endian::Big,
             // The 601 is the first PowerPC Mac's CPU, so the code runs on all of them.
             cpu: "601".into(),
@@ -36,6 +40,9 @@ pub(crate) fn target() -> Target {
             linker_flavor: LinkerFlavor::Unix(Cc::No),
             linker: Some("peflink".into()),
             executables: true,
+            // The C library's start-up (`__crt_main`) calls `main(1, argv)`, with the
+            // application's name as argv[0].
+            main_needs_argc_argv: true,
             dynamic_linking: false,
             has_rpath: false,
             has_thread_local: false,
