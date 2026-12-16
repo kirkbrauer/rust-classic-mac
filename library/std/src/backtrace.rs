@@ -327,6 +327,10 @@ impl Backtrace {
         let mut frames = Vec::new();
         let mut actual_start = None;
         set_image_base();
+        // Classic Mac OS has no unwinder (panics abort): no frames, so `Unsupported`.
+        if cfg!(target_os = "macosclassic") {
+            return Backtrace { inner: Inner::Unsupported };
+        }
         unsafe {
             backtrace_rs::trace_unsynchronized(|frame| {
                 frames.push(BacktraceFrame {

@@ -38,9 +38,12 @@ pub const DEFAULT_MIN_STACK_SIZE: usize = 1024 * 1024;
 pub const DEFAULT_MIN_STACK_SIZE: usize = 256 * 1024;
 // Classic Mac OS: a Thread Manager stack is a block of the application's heap, inside its
 // partition (the SIZE resource: by default 1 MB on 68k and 2 MB on PowerPC, the SDK linkers'
-// --size). 64 KB is a choice, twice the C library's own default of 32 KB; nothing measured it.
-// The Thread Manager does not detect a stack overflow on 68k, so a too-deep recursion silently
-// overwrites the heap.
+// --size); a 64 KB thread takes 65.6 KB of heap (System 7.6.1, Mac OS 9.2.1 PowerPC) or 73.9 KB
+// (68k under Mac OS 9.2.1). Measured use: std's thread start-up 0.5 to 1 KB, a `println!` 1.4 KB
+// (System 7.6.1) and 7.2 KB (Mac OS 9.2.1), a panic with its message 8.4 KB at most, and the C
+// library keeps 8 KB at the bottom for its overflow report. 64 KB leaves about 48 KB for the
+// program's own frames. The C library checks the stack at each allocation and each yield, and
+// stops the program with "stack overflow" when less than its reserve is left.
 #[cfg(target_os = "macosclassic")]
 pub const DEFAULT_MIN_STACK_SIZE: usize = 64 * 1024;
 #[cfg(any(target_os = "espidf", target_os = "nuttx"))]

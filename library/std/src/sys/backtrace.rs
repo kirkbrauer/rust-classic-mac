@@ -52,6 +52,11 @@ impl BacktraceLock<'_> {
 ///
 /// This function is not Sync. The caller must hold a mutex lock, or there must be only one thread in the program.
 unsafe fn _print_fmt(fmt: &mut fmt::Formatter<'_>, print_fmt: PrintFmt) -> fmt::Result {
+    // Classic Mac OS has no unwinder (panics abort), so a backtrace has no frames. Returning
+    // here keeps the stack walk, the frame printing and `current_dir` out of every program.
+    if cfg!(target_os = "macosclassic") {
+        return writeln!(fmt, "stack backtrace: unsupported on this target (no unwinder)");
+    }
     // Always 'fail' to get the cwd when running under Miri -
     // this allows Miri to display backtraces in isolation mode
     let cwd = if !cfg!(miri) { env::current_dir().ok() } else { None };

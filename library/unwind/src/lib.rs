@@ -6,6 +6,7 @@
     target_family = "wasm",
     feature(link_llvm_intrinsics, simd_wasm64, asm_experimental_arch)
 )]
+#![cfg_attr(target_os = "macosclassic", feature(linkage))]
 #![allow(internal_features)]
 #![allow(unused_features)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -18,8 +19,13 @@ cfg_select! {
     target_env = "msvc" => {
         // Windows MSVC no extra unwinder support needed
     }
-    any(target_os = "none", target_os = "espidf", target_os = "nuttx", target_os = "macosclassic") => {
+    any(target_os = "none", target_os = "espidf", target_os = "nuttx") => {
         // These "unix" family members do not have unwinder.
+    }
+    target_os = "macosclassic" => {
+        // No unwinder either, but std's copy of backtrace-rs names libunwind's calls on every
+        // unix: weak stand-ins for the linker (macosclassic.rs).
+        mod macosclassic;
     }
     any(
         unix,
