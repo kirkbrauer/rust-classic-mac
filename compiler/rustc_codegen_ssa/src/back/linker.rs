@@ -71,6 +71,7 @@ pub(crate) fn get_linker<'a>(
             LinkerFlavor::Gnu(Cc::No, Lld::Yes)
             | LinkerFlavor::Darwin(Cc::No, Lld::Yes)
             | LinkerFlavor::WasmLld(Cc::No)
+            | LinkerFlavor::PefLld
             | LinkerFlavor::Msvc(Lld::Yes) => Command::lld(linker, flavor.lld_flavor()),
             LinkerFlavor::Msvc(Lld::No)
                 if sess.opts.cg.linker.is_none() && sess.target.linker.is_none() =>
@@ -142,6 +143,7 @@ pub(crate) fn get_linker<'a>(
             Box::new(AixLinker::new(cmd, sess)) as Box<dyn Linker>
         }
         LinkerFlavor::WasmLld(Cc::No) => Box::new(WasmLd::new(cmd, sess)) as Box<dyn Linker>,
+        LinkerFlavor::PefLld => Box::new(PefLinker { cmd, sess }) as Box<dyn Linker>,
         LinkerFlavor::Gnu(cc, _)
         | LinkerFlavor::Darwin(cc, _)
         | LinkerFlavor::WasmLld(cc)
@@ -280,6 +282,7 @@ generate_arg_methods! {
     AixLinker<'_>
     LlbcLinker<'_>
     BpfLinker<'_>
+    PefLinker<'_>
     dyn Linker + '_
 }
 
@@ -1952,6 +1955,90 @@ impl<'a> Linker for BpfLinker<'a> {
         } else {
             self.link_arg("--export-symbols").link_arg(&path);
         }
+    }
+
+    fn windows_subsystem(&mut self, _subsystem: WindowsSubsystemKind) {}
+
+    fn linker_plugin_lto(&mut self) {}
+}
+
+/// LLD's linker for classic Mac OS on PowerPC (`lld -flavor pef`). Everything is linked
+/// statically into one PEF container; the functions and data of the system's shared libraries
+/// are imports that the linker finds in its import index.
+struct PefLinker<'a> {
+    cmd: Command,
+    sess: &'a Session,
+}
+
+impl<'a> Linker for PefLinker<'a> {
+    fn cmd(&mut self) -> &mut Command {
+        &mut self.cmd
+    }
+
+    fn set_output_kind(
+        &mut self,
+        output_kind: LinkOutputKind,
+        _crate_type: CrateType,
+        _out_filename: &Path,
+    ) {
+        match output_kind {
+            LinkOutputKind::DynamicNoPicExe
+            | LinkOutputKind::DynamicPicExe
+            | LinkOutputKind::StaticNoPicExe
+            | LinkOutputKind::StaticPicExe => {}
+            LinkOutputKind::DynamicDylib
+            | LinkOutputKind::StaticDylib
+            | LinkOutputKind::WasiReactorExe => {
+                self.sess.dcx().fatal("the PEF linker only links applications");
+            }
+        }
+    }
+
+    fn link_staticlib_by_name(&mut self, name: &str, verbatim: bool, _whole_archive: bool) {
+        if verbatim {
+            let path = find_native_static_library(name, verbatim, self.sess);
+            self.link_arg(path);
+        } else {
+            self.link_arg(format!("-l{name}"));
+        }
+    }
+
+    fn link_staticlib_by_path(&mut self, path: &Path, _whole_archive: bool) {
+        self.link_arg(path);
+    }
+
+    fn gc_sections(&mut self, _keep_metadata: bool) {
+        self.link_arg("--gc-sections");
+    }
+
+    fn full_relro(&mut self) {}
+
+    fn partial_relro(&mut self) {}
+
+    fn no_relro(&mut self) {}
+
+    fn optimize(&mut self) {}
+
+    fn pgo_gen(&mut self) {}
+
+    fn control_flow_guard(&mut self) {}
+
+    fn ehcont_guard(&mut self) {}
+
+    // A PEF container has no place for debug information: the linker leaves it out.
+    fn debuginfo(&mut self, _strip: Strip, _: &[PathBuf]) {}
+
+    fn no_crt_objects(&mut self) {}
+
+    fn no_default_libraries(&mut self) {}
+
+    // An application exports nothing.
+    fn export_symbols(
+        &mut self,
+        _tmpdir: &Path,
+        _crate_type: CrateType,
+        _symbols: &[SymbolExport],
+    ) {
     }
 
     fn windows_subsystem(&mut self, _subsystem: WindowsSubsystemKind) {}

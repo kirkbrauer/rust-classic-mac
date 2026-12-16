@@ -1942,6 +1942,7 @@ pub fn linker_and_flavor(sess: &Session) -> (PathBuf, LinkerFlavor) {
                     LinkerFlavor::Gnu(_, Lld::Yes)
                     | LinkerFlavor::Darwin(_, Lld::Yes)
                     | LinkerFlavor::WasmLld(..)
+                    | LinkerFlavor::PefLld
                     | LinkerFlavor::Msvc(Lld::Yes) => "lld",
                     LinkerFlavor::Gnu(..) | LinkerFlavor::Darwin(..) | LinkerFlavor::Unix(..) => {
                         "ld"

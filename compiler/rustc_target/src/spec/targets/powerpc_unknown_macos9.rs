@@ -1,7 +1,7 @@
 use rustc_abi::Endian;
 
 use crate::spec::{
-    Arch, BinaryFormat, Cc, LinkerFlavor, Os, PanicStrategy, StdCrate, StdSupport, Target,
+    Arch, BinaryFormat, LinkerFlavor, Os, PanicStrategy, StdCrate, StdSupport, Target,
     TargetMetadata, TargetOptions, cvs,
 };
 
@@ -9,8 +9,9 @@ use crate::spec::{
 //
 // The ABI is that of 32-bit AIX, as Apple's MrC and Metrowerks CodeWarrior used it: the TOC in
 // r2, function descriptors ("TVectors"), and XCOFF objects. LLVM's `powerpc-apple-macos9` triple
-// (from the clang-retro fork) compiles for it. A PEF linker, such as `peflink.py` of the
-// clang-retro Mac SDK, turns the objects into a Code Fragment Manager application.
+// (from the clang-retro fork) compiles for it. LLD's PEF linker (`lld -flavor pef`, or `pef-ld`,
+// of the same fork) turns the objects into a Code Fragment Manager application. A program that
+// is its stand-in, such as `peflink.py` of the clang-retro Mac SDK, takes the same arguments.
 pub(crate) fn target() -> Target {
     Target {
         llvm_target: "powerpc-apple-macos9".into(),
@@ -37,8 +38,8 @@ pub(crate) fn target() -> Target {
             // Not AIX, but its object format and ABI: rustc reads and writes crate metadata in
             // XCOFF objects, and reserves r2 in inline assembly, when this is set.
             is_like_aix: true,
-            linker_flavor: LinkerFlavor::Unix(Cc::No),
-            linker: Some("peflink".into()),
+            linker_flavor: LinkerFlavor::PefLld,
+            linker: Some("pef-ld".into()),
             executables: true,
             // The C library's start-up (`__crt_main`) calls `main(1, argv)`, with the
             // application's name as argv[0].

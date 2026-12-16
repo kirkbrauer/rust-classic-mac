@@ -141,6 +141,13 @@ impl Target {
                             "mixing wasm and non-wasm linker flavors"
                         )
                     }
+                    LinkerFlavor::PefLld => {
+                        check_matches!(
+                            flavor,
+                            LinkerFlavor::PefLld,
+                            "mixing PEF and non-PEF linker flavors"
+                        )
+                    }
                     LinkerFlavor::Unix(..) => {
                         check_matches!(
                             flavor,
